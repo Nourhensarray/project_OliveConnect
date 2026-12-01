@@ -1,0 +1,157 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Chef d'equipe</span>
+    <h1>Mes tournees &amp; Saisies terrain</h1>
+    <p>Demarrez vos tournees, saisissez les quantites recoltees et cloturez les collectes.</p>
+    <div class="filter-pills" role="group" aria-label="Filtrer les tournees">
+      <button
+        type="button"
+        class="filter-btn"
+        [class.active]="aujourdhuiSeulement()"
+        (click)="setModeJour(true)"
+      >
+        Tournee du jour
+      </button>
+      <button
+        type="button"
+        class="filter-btn"
+        [class.active]="!aujourdhuiSeulement()"
+        (click)="setModeJour(false)"
+      >
+        Toutes mes tournees
+      </button>
+    </div>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  @if (loading()) {
+    <p class="muted">Chargement de vos tournees...</p>
+  } @else if (tournees().length === 0) {
+    <section class="card">
+      <p class="muted">Aucune tournee ne vous est assignee pour le moment.</p>
+    </section>
+  } @else {
+    @for (t of tournees(); track t.id) {
+      <section class="card tournee-card">
+        <div class="row-top">
+          <div>
+            <h2>{{ t.code }} — {{ t.pressoir.nom }}</h2>
+            <p class="sub">
+              Prevue : {{ t.heureDebut | date: 'dd/MM HH:mm' }} → {{ t.heureFin | date: 'HH:mm' }}
+              @if (t.quantiteTotale !== undefined && t.quantiteTotale !== null) {
+                · Total : <strong>{{ t.quantiteTotale }} kg</strong>
+              }
+            </p>
+          </div>
+          <span class="pill">{{ t.statut }}</span>
+        </div>
+
+        <div class="tournee-actions">
+          @if (t.statut === 'PLANIFIEE') {
+            <button type="button" class="btn-primary-sm" (click)="demarrer(t)">
+              Demarrer la tournee
+            </button>
+          }
+          @if (t.statut === 'DEMARREE') {
+            <button type="button" class="btn-primary-sm" (click)="terminer(t)">
+              Terminer la tournee
+            </button>
+          }
+        </div>
+
+        <h3>Collectes ({{ t.collectes.length }})</h3>
+        <ul class="collecte-list">
+          @for (c of t.collectes; track c.id) {
+            <li class="collecte-item">
+              <div class="row-top">
+                <div>
+                  <strong>#{{ c.ordrePassage || '-' }} · {{ c.verger.code }}</strong> — {{ c.verger.nom }}
+                </div>
+                <span class="pill">{{ c.statut }}</span>
+              </div>
+
+              <div class="meta-row">
+                @if (c.quantiteEstimee !== undefined && c.quantiteEstimee !== null) {
+                  <span>Estimee : {{ c.quantiteEstimee }} kg</span>
+                }
+                @if (c.quantiteRecoltee !== undefined && c.quantiteRecoltee !== null) {
+                  <span>Recoltee : <strong>{{ c.quantiteRecoltee }} kg</strong></span>
+                }
+              </div>
+
+              @if (t.statut === 'DEMARREE' && (c.statut === 'PLANIFIEE' || c.statut === 'EN_COURS')) {
+                @if (activeCollecteId() === c.id) {
+                  @let draft = getDraft(c.id);
+                  <div class="saisie-form">
+                    <div class="grid-2">
+                      <label class="field">
+                        <span>Quantite recoltee (kg) *</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="10"
+                          [(ngModel)]="draft.quantite"
+                        />
+                      </label>
+                      <label class="field">
+                        <span>Statut du verger *</span>
+                        <select [(ngModel)]="draft.statutVerger">
+                          @for (s of statutsVerger; track s.value) {
+                            <option [value]="s.value">{{ s.label }}</option>
+                          }
+                        </select>
+                      </label>
+                    </div>
+                    <label class="field">
+                      <span>Commentaire</span>
+                      <input
+                        type="text"
+                        placeholder="Observations terrain..."
+                        [(ngModel)]="draft.commentaire"
+                      />
+                    </label>
+                    <label class="check-inline">
+                      <input type="checkbox" [(ngModel)]="draft.terminerCollecte" />
+                      <span>Marquer cette collecte comme terminee</span>
+                    </label>
+                    <div class="btn-group">
+                      <button
+                        type="button"
+                        class="btn-primary-sm"
+                        (click)="enregistrerSaisie(t.id, c)"
+                      >
+                        Enregistrer la saisie
+                      </button>
+                      <button type="button" class="btn-link" (click)="fermerSaisie()">
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <div>
+                    <button type="button" class="btn-secondary-sm" (click)="ouvrirSaisie(c)">
+                      + Saisir recolte
+                    </button>
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</main>

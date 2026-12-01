@@ -1,0 +1,310 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Agriculteur</span>
+    <h1>Gestion des vergers</h1>
+    <p>Enregistrez vos vergers, gerez leurs parcelles et suivez leur statut.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="card form-card" novalidate>
+    <div class="card-header">
+      <h2>{{ editingId() ? 'Modifier le verger' : 'Nouveau verger' }}</h2>
+      @if (editingId()) {
+        <button type="button" class="btn-secondary-sm" (click)="reinitialiserFormulaire()">
+          + Ajouter un verger
+        </button>
+      }
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="code">Code verger *</label>
+        <input id="code" type="text" placeholder="Ex : VRG-01" formControlName="code" />
+        @if (form.controls.code.touched && form.controls.code.invalid) {
+          <small class="field-error">Le code est obligatoire.</small>
+        }
+      </div>
+
+      <div class="field">
+        <label for="nom">Nom du verger *</label>
+        <input id="nom" type="text" placeholder="Ex : Oliviers du Nord" formControlName="nom" />
+        @if (form.controls.nom.touched && form.controls.nom.invalid) {
+          <small class="field-error">Le nom est obligatoire.</small>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <span class="label">Localisation GPS *</span>
+        <button type="button" class="btn-secondary-sm" (click)="utiliserPositionGps()">
+          Ma position GPS
+        </button>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="longitude">Longitude</label>
+          <input id="longitude" type="number" step="0.0001" formControlName="longitude" />
+        </div>
+        <div class="field">
+          <label for="latitude">Latitude</label>
+          <input id="latitude" type="number" step="0.0001" formControlName="latitude" />
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      @if (!editingId()) {
+        <div class="field">
+          <label for="statutInitial">Statut initial</label>
+          <select id="statutInitial" formControlName="statutInitial">
+            @for (s of statutsInitiaux; track s.value) {
+              <option [value]="s.value">{{ s.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="campagne">Campagne</label>
+          <input id="campagne" type="text" placeholder="2026-2027" formControlName="campagne" />
+        </div>
+      }
+
+      <div class="field">
+        <label for="rendementEstime">Rendement estime (kg)</label>
+        <input
+          id="rendementEstime"
+          type="number"
+          min="0"
+          step="50"
+          placeholder="Ex : 3500"
+          formControlName="rendementEstime"
+        />
+      </div>
+    </div>
+
+    <section class="parcelles-section" formArrayName="parcelles">
+      <div class="label-row">
+        <h3>Parcelles ({{ parcellesArray.length }}/50)</h3>
+        <button
+          type="button"
+          class="btn-secondary-sm"
+          (click)="ajouterParcelle()"
+          [disabled]="parcellesArray.length >= 50"
+        >
+          + Ajouter une parcelle
+        </button>
+      </div>
+
+      @for (parcelle of parcellesArray.controls; track $index) {
+        <div class="parcelle-card" [formGroupName]="$index">
+          <div class="parcelle-header">
+            <strong>Parcelle {{ $index + 1 }}</strong>
+            @if (parcellesArray.length > 1) {
+              <button
+                type="button"
+                class="btn-danger-sm"
+                (click)="supprimerParcelle($index)"
+              >
+                Retirer
+              </button>
+            }
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label [for]="'p-code-' + $index">Code parcelle *</label>
+              <input
+                [id]="'p-code-' + $index"
+                type="text"
+                placeholder="Ex : PAR-01-A"
+                formControlName="code"
+              />
+            </div>
+
+            <div class="field">
+              <label [for]="'p-variete-' + $index">Variete *</label>
+              <select [id]="'p-variete-' + $index" formControlName="varieteId">
+                <option value="">-- Choisir une variete --</option>
+                @for (v of varietes(); track v.id) {
+                  <option [value]="v.id">{{ v.nom }} ({{ v.typeOlive }})</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label [for]="'p-sup-' + $index">Superficie (ha) *</label>
+              <input
+                [id]="'p-sup-' + $index"
+                type="number"
+                min="0.01"
+                step="0.1"
+                formControlName="superficie"
+              />
+            </div>
+
+            <div class="field">
+              <label [for]="'p-arbres-' + $index">Nombre d'arbres *</label>
+              <input
+                [id]="'p-arbres-' + $index"
+                type="number"
+                min="0"
+                step="1"
+                formControlName="nbArbres"
+              />
+            </div>
+          </div>
+        </div>
+      }
+
+      <div class="totals-bar">
+        <span>Superficie totale : <strong>{{ totalSuperficie }} ha</strong></span>
+        <span>Total arbres : <strong>{{ totalArbres }}</strong></span>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" [disabled]="submitting()">
+        @if (submitting()) {
+          Enregistrement...
+        } @else if (editingId()) {
+          Mettre a jour le verger
+        } @else {
+          Ajouter le verger
+        }
+      </button>
+      @if (editingId()) {
+        <button type="button" class="btn-secondary-lg" (click)="reinitialiserFormulaire()">
+          + Ajouter un nouveau verger
+        </button>
+      }
+    </div>
+  </form>
+
+  <section class="card list-card">
+    <div class="list-header">
+      <h2>Mes vergers ({{ filteredVergers().length }})</h2>
+      <div class="filter-pills" role="group" aria-label="Filtrer les vergers">
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'ACTIF'"
+          (click)="setFilter('ACTIF')"
+        >
+          Actifs
+        </button>
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'ANNULE'"
+          (click)="setFilter('ANNULE')"
+        >
+          Annules
+        </button>
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'ALL'"
+          (click)="setFilter('ALL')"
+        >
+          Tous
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Chargement des vergers...</p>
+    } @else if (filteredVergers().length === 0) {
+      <p class="muted">Aucun verger dans cette categorie.</p>
+    } @else {
+      <ul class="verger-list">
+        @for (v of filteredVergers(); track v.id) {
+          <li class="verger-item" [class.inactive]="!v.actif">
+            <div class="row-top">
+              <div>
+                <strong>{{ v.code }}</strong> — {{ v.nom }}
+              </div>
+              <div class="badges">
+                @if (v.statut) {
+                  <span class="pill">{{ v.statut.valeur }}</span>
+                }
+                <span class="pill" [class.muted-pill]="!v.actif">
+                  {{ v.actif ? 'ACTIF' : 'ANNULE' }}
+                </span>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span>{{ v.superficie }} ha</span>
+              <span>{{ v.nbArbres }} arbres</span>
+              <span>{{ v.parcelles.length }} parcelle(s)</span>
+              @if (v.rendementEstime !== undefined && v.rendementEstime !== null) {
+                <span>Est. {{ v.rendementEstime }} kg</span>
+              }
+            </div>
+
+            @if (v.parcelles.length > 0) {
+              <div class="parcelles-chips">
+                @for (p of v.parcelles; track p.code) {
+                  <span class="chip">
+                    {{ p.code }} · {{ p.variete.nom }} ({{ p.superficie }} ha)
+                  </span>
+                }
+              </div>
+            }
+
+            @if (v.actif) {
+              <div class="actions-row">
+                <button type="button" class="btn-secondary-sm" (click)="editerVerger(v)">
+                  Modifier
+                </button>
+                @if (confirmingCancelId() === v.id) {
+                  <div class="confirm-inline">
+                    <span>Confirmer ?</span>
+                    <button
+                      type="button"
+                      class="btn-danger-sm"
+                      (click)="confirmerAnnulation(v.id)"
+                    >
+                      Oui, annuler
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-link"
+                      (click)="annulerConfirmation()"
+                    >
+                      Non
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-danger-sm"
+                    (click)="demanderConfirmationAnnulation(v.id)"
+                  >
+                    Annuler
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

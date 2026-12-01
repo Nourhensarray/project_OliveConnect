@@ -1,0 +1,142 @@
+.dev-auth-bar {
+  background: #1f2a1c;
+  color: #f4f6f0;
+  padding: 0.6rem 0.9rem;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.dev-auth-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.top-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.main-nav {
+  display: flex;
+  gap: 0.5rem;
+
+  a {
+    color: #d6e4c8;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+
+    &.active {
+      background: #4f772d;
+      color: #ffffff;
+    }
+
+    &:hover:not(.active) {
+      border-color: #6f9450;
+    }
+  }
+}
+
+.brand {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b7d39c;
+}
+
+.login-row,
+.connected-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.login-row input {
+  flex: 1 1 130px;
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #495d42;
+  background: #2c3a28;
+  color: #ffffff;
+  font-size: 0.88rem;
+}
+
+.btn-login,
+.btn-outline {
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-login {
+  border: none;
+  background: #659b38;
+  color: #ffffff;
+}
+
+.btn-outline {
+  border: 1px solid #8fb371;
+  background: transparent;
+  color: #e2ebd8;
+}
+
+.right-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.notif-panel {
+  background: #293825;
+  border: 1px solid #495d42;
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.notif-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #cdd8c2;
+
+  &.unread {
+    color: #ffffff;
+  }
+}
+
+.btn-notif {
+  border: 1px solid #8fb371;
+  background: #4f772d;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.notif-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #b7c4aa;
+}
