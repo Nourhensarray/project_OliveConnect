@@ -1,0 +1,129 @@
+<div class="page-header">
+  <div>
+    <h1>Vergers</h1>
+    <p>
+      @if (authService.hasDroit('CONSULTER_TOUS_VERGERS')) {
+        Accès complet : consultation de l'ensemble des vergers enregistrés en base.
+      } @else {
+        Accès restreint : consultation uniquement de vos vergers autorisés.
+      }
+    </p>
+  </div>
+  @if (canCreateVerger()) {
+    <button type="button" class="btn btn-primary" (click)="openModal()">
+      + Nouveau verger
+    </button>
+  }
+</div>
+
+@if (successMessage()) {
+  <div class="alert alert-success mb-1">{{ successMessage() }}</div>
+}
+
+@if (loading()) {
+  <div class="card state-card">Chargement des vergers...</div>
+} @else if (errorMessage() && !showModal()) {
+  <div class="alert alert-error">{{ errorMessage() }}</div>
+} @else if (vergers().length === 0) {
+  <div class="card state-card">Aucun verger autorisé pour ce compte.</div>
+} @else {
+  <div class="verger-grid">
+    @for (v of vergers(); track v.id) {
+      <div class="card verger-card">
+        <div class="verger-top">
+          <span class="verger-code">{{ v.code }}</span>
+          <span class="badge" [class.badge-active]="v.actif" [class.badge-inactive]="!v.actif">
+            {{ v.actif ? 'Actif' : 'Inactif' }}
+          </span>
+        </div>
+        <h2>{{ v.nom }}</h2>
+        <div class="verger-meta">
+          <div><span>Propriétaire :</span> <strong>{{ v.agriculteurNom }}</strong></div>
+          <div><span>Région :</span> <strong>{{ v.region }}</strong></div>
+          <div><span>Superficie :</span> <strong>{{ v.superficie }} ha</strong></div>
+          <div><span>Nombre d'arbres :</span> <strong>{{ v.nbArbres }}</strong></div>
+          <div><span>Variété :</span> <strong>{{ v.varietePrincipale }}</strong></div>
+          <div><span>Maturité :</span> <span class="badge badge-gold">{{ v.statutMaturite }}</span></div>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Ajouter un verger</h2>
+        <button type="button" class="close-btn" (click)="closeModal()">×</button>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="createVerger()" class="modal-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="vCode">Code *</label>
+            <input id="vCode" type="text" formControlName="code" placeholder="VRG-SFX-04" />
+          </div>
+          <div class="form-group">
+            <label for="vNom">Nom du verger *</label>
+            <input id="vNom" type="text" formControlName="nom" placeholder="Domaine Zitouna" />
+          </div>
+        </div>
+
+        @if (authService.isAdmin()) {
+          <div class="form-group">
+            <label for="vFarmer">Agriculteur propriétaire *</label>
+            <select id="vFarmer" formControlName="agriculteurId">
+              @for (f of agriculteurs(); track f.id) {
+                <option [value]="f.id">{{ f.prenom }} {{ f.nom }} ({{ f.email }})</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="vRegion">Région *</label>
+            <input id="vRegion" type="text" formControlName="region" placeholder="Sfax - El Ain" />
+          </div>
+          <div class="form-group">
+            <label for="vVariete">Variété principale *</label>
+            <input id="vVariete" type="text" formControlName="varietePrincipale" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="vSup">Superficie (ha) *</label>
+            <input id="vSup" type="number" step="0.1" formControlName="superficie" />
+          </div>
+          <div class="form-group">
+            <label for="vArbres">Nombre d'arbres *</label>
+            <input id="vArbres" type="number" formControlName="nbArbres" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="vMaturite">Statut de maturité</label>
+          <select id="vMaturite" formControlName="statutMaturite">
+            <option value="NON_MUR">NON_MUR</option>
+            <option value="MATURE">MATURE</option>
+            <option value="EN_RECOLTE">EN_RECOLTE</option>
+            <option value="RECOLTE">RECOLTE</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Enregistrement...' : 'Enregistrer le verger' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

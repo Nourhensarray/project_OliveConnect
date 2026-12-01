@@ -1,0 +1,125 @@
+<div class="page-header">
+  <div>
+    <h1>Gestion des rôles et des droits</h1>
+    <p>Configurez les permissions enregistrées dans MongoDB pour chacun des 6 acteurs.</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="openDroitModal()">
+    + Nouveau droit
+  </button>
+</div>
+
+@if (loading()) {
+  <div class="card state-card">Chargement des rôles...</div>
+} @else {
+  <div class="roles-layout">
+    <div class="card roles-list">
+      <h2>Rôles du système</h2>
+      @for (r of roles(); track r.nom) {
+        <button
+          type="button"
+          class="role-item"
+          [class.active]="selectedRoleNom() === r.nom"
+          (click)="selectRole(r)"
+        >
+          <div>
+            <div class="role-title">{{ r.libelle }}</div>
+            <div class="role-code">{{ r.nom }}</div>
+          </div>
+          <div class="role-counts">
+            <span class="badge badge-role">{{ r.droits.length }} droits</span>
+            <span class="user-count">{{ r.userCount }} compte(s)</span>
+          </div>
+        </button>
+      }
+    </div>
+
+    @if (selectedRole(); as current) {
+      <div class="card role-editor">
+        <div class="editor-header">
+          <div>
+            <h2>{{ current.libelle }}</h2>
+            <span class="role-code">{{ current.nom }}</span>
+          </div>
+          <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="saveRole()">
+            {{ saving() ? 'Enregistrement...' : 'Enregistrer les droits' }}
+          </button>
+        </div>
+
+        @if (successMessage()) {
+          <div class="alert alert-success mb-1">{{ successMessage() }}</div>
+        }
+        @if (errorMessage() && !showDroitModal()) {
+          <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+        }
+
+        <div class="form-group libelle-group">
+          <label for="libelle">Libellé affiché du rôle</label>
+          <input
+            id="libelle"
+            type="text"
+            [ngModel]="editLibelle()"
+            (ngModelChange)="editLibelle.set($event)"
+          />
+        </div>
+
+        <div class="categories-grid">
+          @for (group of groupedDroits(); track group.categorie) {
+            <div class="category-box">
+              <h3>{{ group.categorie }}</h3>
+              @for (d of group.items; track d.code) {
+                <label class="droit-row" [class.locked]="isLockedDroit(d.code)">
+                  <input
+                    type="checkbox"
+                    [checked]="hasSelectedDroit(d.code)"
+                    [disabled]="isLockedDroit(d.code)"
+                    (change)="toggleDroit(d.code)"
+                  />
+                  <div>
+                    <div class="droit-desc">{{ d.description }}</div>
+                    <div class="droit-code">{{ d.code }}</div>
+                  </div>
+                </label>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (showDroitModal()) {
+  <div class="modal-backdrop" (click)="closeDroitModal()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Ajouter un nouveau droit</h2>
+        <button type="button" class="close-btn" (click)="closeDroitModal()">×</button>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+      }
+
+      <form [formGroup]="droitForm" (ngSubmit)="createDroit()" class="modal-form">
+        <div class="form-group">
+          <label for="droitCode">Code du droit * (ex: EXPORTER_STATS)</label>
+          <input id="droitCode" type="text" formControlName="code" placeholder="EXPORTER_STATS" />
+        </div>
+        <div class="form-group">
+          <label for="droitDesc">Description *</label>
+          <input id="droitDesc" type="text" formControlName="description" placeholder="Exporter les statistiques" />
+        </div>
+        <div class="form-group">
+          <label for="droitCat">Catégorie *</label>
+          <input id="droitCat" type="text" formControlName="categorie" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeDroitModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Enregistrement...' : 'Ajouter le droit' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

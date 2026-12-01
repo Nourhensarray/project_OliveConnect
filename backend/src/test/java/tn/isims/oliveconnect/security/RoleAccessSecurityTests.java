@@ -1,0 +1,204 @@
+package tn.isims.oliveconnect.security;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import com.mongodb.client.MongoClient;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import tn.isims.oliveconnect.dto.PerformanceDashboardResponse;
+import tn.isims.oliveconnect.entity.Role;
+import tn.isims.oliveconnect.entity.RoleConfig;
+import tn.isims.oliveconnect.entity.SourceStatutVerger;
+import tn.isims.oliveconnect.entity.StatutVerger;
+import tn.isims.oliveconnect.entity.StatutVergerInfo;
+import tn.isims.oliveconnect.entity.User;
+import tn.isims.oliveconnect.entity.Verger;
+import tn.isims.oliveconnect.repository.CollecteRepository;
+import tn.isims.oliveconnect.repository.DroitRepository;
+import tn.isims.oliveconnect.repository.IndicateurRepository;
+import tn.isims.oliveconnect.repository.ReceptionPressoirRepository;
+import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.repository.VergerRepository;
+import tn.isims.oliveconnect.service.PerformanceService;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class RoleAccessSecurityTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private MongoClient mongoClient;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private RoleConfigRepository roleConfigRepository;
+
+    @MockitoBean
+    private DroitRepository droitRepository;
+
+    @MockitoBean
+    private VergerRepository vergerRepository;
+
+    @MockitoBean
+    private IndicateurRepository indicateurRepository;
+
+    @MockitoBean
+    private CollecteRepository collecteRepository;
+
+    @MockitoBean
+    private ReceptionPressoirRepository receptionPressoirRepository;
+
+    @MockitoBean
+    private PerformanceService performanceService;
+
+    @Test
+    void unauthenticatedRequestsAreRejectedWith401() throws Exception {
+        mockMvc.perform(get("/api/users"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/performances"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/vergers"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void agriculteurCannotCreateOrManageUsersAndDashboardDependsOnDroits() throws Exception {
+        User farmer = new User("Trabelsi", "Karim", "farmer@oliveconnect.tn",
+                passwordEncoder.encode("Olive123!"), Role.AGRICULTEUR);
+        farmer.setId("f-1");
+        farmer.setActif(true);
+
+        when(userRepository.findByEmail("farmer@oliveconnect.tn")).thenReturn(Optional.of(farmer));
+        when(roleConfigRepository.findById("AGRICULTEUR"))
+                .thenReturn(Optional.of(new RoleConfig("AGRICULTEUR", "Agriculteur",
+                        List.of("CONSULTER_SES_VERGERS"))));
+
+        String token = jwtService.generateToken(farmer);
+
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nom\":\"X\",\"prenom\":\"Y\",\"email\":\"x@y.tn\",\"password\":\"Password123!\",\"role\":\"AGRICULTEUR\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/performances")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        ObjectId farmerOid = new ObjectId();
+        Verger sample = Verger.builder()
+                .id(new ObjectId())
+                .code("V-1")
+                .nom("Mon Verger")
+                .actif(true)
+                .agriculteurId(farmerOid)
+                .superficie(5.0)
+                .nbArbres(120)
+                .statut(StatutVergerInfo.builder()
+                        .valeur(StatutVerger.MATURE)
+                        .source(SourceStatutVerger.INITIAL)
+                        .campagne("2026-2027")
+                        .date(Instant.now())
+                        .build())
+                .localisation(new GeoJsonPoint(10.76, 34.74))
+                .parcelles(List.of())
+                .build();
+
+        when(vergerRepository.findByAgriculteurId(farmerOid)).thenReturn(List.of(sample));
+        when(userRepository.findAll()).thenReturn(List.of(farmer));
+
+        mockMvc.perform(get("/api/vergers")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        when(roleConfigRepository.findById("AGRICULTEUR"))
+                .thenReturn(Optional.of(new RoleConfig("AGRICULTEUR", "Agriculteur",
+                        List.of("CONSULTER_SES_VERGERS", "CONSULTER_TABLEAU_BORD"))));
+        when(roleConfigRepository.findAll())
+                .thenReturn(List.of(new RoleConfig("AGRICULTEUR", "Agriculteur",
+                        List.of("CONSULTER_SES_VERGERS", "CONSULTER_TABLEAU_BORD"))));
+
+        mockMvc.perform(get("/api/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("AGRICULTEUR"));
+
+        when(performanceService.getPerformances(any(), any(), any()))
+                .thenReturn(new PerformanceDashboardResponse(
+                        Instant.now(), Instant.now(), true,
+                        0L, 0.0, 0.0, 0.0, 0.0, 0L, 0.0,
+                        List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/api/performances")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.donneesScopedParAgriculteur").value(true));
+    }
+
+    @Test
+    void administrateurCanManageUsersAndRoles() throws Exception {
+        User admin = new User("Ben Salah", "Amira", "admin@oliveconnect.tn",
+                passwordEncoder.encode("Admin123!"), Role.ADMINISTRATEUR);
+        admin.setId("a-1");
+        admin.setActif(true);
+
+        when(userRepository.findByEmail("admin@oliveconnect.tn")).thenReturn(Optional.of(admin));
+        RoleConfig adminRole = new RoleConfig("ADMINISTRATEUR", "Administrateur", Role.ADMINISTRATEUR.getDefaultDroits());
+        when(roleConfigRepository.findById("ADMINISTRATEUR")).thenReturn(Optional.of(adminRole));
+        when(roleConfigRepository.findAll()).thenReturn(List.of(adminRole));
+        when(userRepository.findAll()).thenReturn(List.of(admin));
+
+        String token = jwtService.generateToken(admin);
+
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("admin@oliveconnect.tn"));
+
+        mockMvc.perform(get("/api/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMINISTRATEUR"));
+    }
+}

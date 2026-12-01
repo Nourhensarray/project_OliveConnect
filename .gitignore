@@ -1,8 +1,16 @@
-HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
+# Backend (Spring Boot / Maven)
+backend/HELP.md
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+# Frontend (Angular / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/out-tsc/
+frontend/.env
 
 ### STS ###
 .apt_generated
@@ -31,3 +39,4 @@ build/
 
 ### VS Code ###
 .vscode/
+target/

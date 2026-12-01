@@ -1,0 +1,55 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-badge">OC</div>
+      <div>
+        <div class="brand-title">OliveConnect</div>
+        <div class="brand-sub">Gestion des accès</div>
+      </div>
+    </div>
+
+    <nav class="nav-list">
+      @for (item of navItems(); track item.route) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          class="nav-item"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      @if (authService.currentUser(); as user) {
+        <div class="user-card">
+          <div class="user-name">{{ user.prenom }} {{ user.nom }}</div>
+          <div class="user-email">{{ user.email }}</div>
+          <span class="badge badge-role">{{ user.roleLibelle }}</span>
+        </div>
+      }
+      <button type="button" class="btn btn-secondary logout-btn" (click)="logout()">
+        Déconnexion
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-info">
+        @if (authService.currentUser(); as user) {
+          <span>Connecté en tant que <strong>{{ user.roleLibelle }}</strong></span>
+        }
+      </div>
+      <div class="topbar-rights">
+        <span class="badge badge-gold">
+          {{ authService.droits().length }} droit(s) actif(s)
+        </span>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
