@@ -1,0 +1,63 @@
+<section class="dev-auth-bar">
+  <div class="dev-auth-inner">
+    <div class="top-row">
+      <span class="brand">OliveConnect · Dev Auth</span>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a routerLink="/vergers" routerLinkActive="active">Mes vergers</a>
+        <a routerLink="/recoltes/declarer" routerLinkActive="active">Declarer une recolte</a>
+        <a routerLink="/recoltes/mes-collectes" routerLinkActive="active">Mes collectes</a>
+        <a routerLink="/responsable/demandes" routerLinkActive="active">Demandes (RC)</a>
+        <a routerLink="/responsable/tournees" routerLinkActive="active">Tournees (RC)</a>
+        <a routerLink="/chef/tournees" routerLinkActive="active">Mes tournees (Chef)</a>
+        <a routerLink="/logistique/ressources" routerLinkActive="active">Ressources (RL)</a>
+      </nav>
+    </div>
+    @if (devAuth.currentEmail(); as connectedEmail) {
+      <div class="connected-row">
+        <span>Connecte : <strong>{{ connectedEmail }}</strong></span>
+        <div class="right-actions">
+          <button type="button" class="btn-outline" (click)="toggleNotifications()">
+            Notifications ({{ unreadCount() }})
+          </button>
+          <button type="button" class="btn-outline" (click)="deconnecter()">Changer</button>
+        </div>
+      </div>
+      @if (showNotifications()) {
+        <div class="notif-panel">
+          @if (notifications().length === 0) {
+            <p class="notif-empty">Aucune notification.</p>
+          } @else {
+            @for (n of notifications(); track n.id) {
+              <div class="notif-item" [class.unread]="!n.lue">
+                <span><strong>[{{ n.type }}]</strong> {{ n.message }}</span>
+                @if (!n.lue) {
+                  <button type="button" class="btn-notif" (click)="marquerLue(n.id)">Lu</button>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+    } @else {
+      <form class="login-row" (ngSubmit)="connecter()">
+        <input
+          type="email"
+          name="email"
+          [(ngModel)]="email"
+          placeholder="Email (ex: agri@olive.tn)"
+          required
+        />
+        <input
+          type="password"
+          name="password"
+          [(ngModel)]="password"
+          placeholder="Mot de passe"
+          required
+        />
+        <button type="submit" class="btn-login">Se connecter</button>
+      </form>
+    }
+  </div>
+</section>
+
+<router-outlet />

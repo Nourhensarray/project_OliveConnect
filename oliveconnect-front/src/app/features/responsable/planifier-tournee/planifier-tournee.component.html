@@ -1,0 +1,161 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Responsable Collecte</span>
+    <h1>Planification des tournees</h1>
+    <p>Assemblez les collectes validees, affectez un chef d'equipe, un pressoir et des ressources.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="card form-card" novalidate>
+    <h2>Nouvelle tournee</h2>
+
+    <div class="grid-3">
+      <div class="field">
+        <label for="code">Code (optionnel)</label>
+        <input id="code" type="text" placeholder="Auto (TRN-...)" formControlName="code" />
+      </div>
+      <div class="field">
+        <label for="heureDebut">Debut *</label>
+        <input id="heureDebut" type="datetime-local" formControlName="heureDebut" />
+      </div>
+      <div class="field">
+        <label for="heureFin">Fin *</label>
+        <input id="heureFin" type="datetime-local" formControlName="heureFin" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="chefEquipeId">Chef d'equipe *</label>
+        <select id="chefEquipeId" formControlName="chefEquipeId">
+          <option value="">-- Selectionner un chef d'equipe --</option>
+          @for (c of chefs(); track c.id) {
+            <option [value]="c.id">{{ c.prenom }} {{ c.nom }} ({{ c.email }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="pressoirId">Pressoir de destination *</label>
+        <select id="pressoirId" formControlName="pressoirId">
+          <option value="">-- Selectionner un pressoir --</option>
+          @for (p of pressoirs(); track p.id) {
+            <option [value]="p.id">{{ p.code }} - {{ p.nom }} ({{ p.capaciteJournaliere }} kg/j)</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="section-block">
+      <h3>Collectes a planifier ({{ selectedCollecteIds().length }} selectionnee(s))</h3>
+      @if (loading()) {
+        <p class="muted">Chargement...</p>
+      } @else if (collectesDisponibles().length === 0) {
+        <p class="muted">Aucune collecte en statut A_PLANIFIER.</p>
+      } @else {
+        <div class="check-grid">
+          @for (c of collectesDisponibles(); track c.id) {
+            <label class="check-card" [class.selected]="selectedCollecteIds().includes(c.id)">
+              <input
+                type="checkbox"
+                [checked]="selectedCollecteIds().includes(c.id)"
+                (change)="toggleCollecte(c.id)"
+              />
+              <div>
+                <strong>{{ c.verger.code }}</strong> — {{ c.verger.nom }}
+                <div class="sub">
+                  Prevue : {{ c.datePrevue }}
+                  @if (c.quantiteEstimee) {
+                    · {{ c.quantiteEstimee }} kg
+                  }
+                  @if (c.urgente) {
+                    <span class="pill urgent">URGENTE</span>
+                  }
+                </div>
+              </div>
+            </label>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="section-block">
+      <h3>Ressources disponibles ({{ selectedRessourceIds().length }} selectionnee(s))</h3>
+      @if (ressources().length === 0) {
+        <p class="muted">Aucune ressource disponible.</p>
+      } @else {
+        <div class="check-grid">
+          @for (r of ressources(); track r.id) {
+            <label class="check-card" [class.selected]="selectedRessourceIds().includes(r.id)">
+              <input
+                type="checkbox"
+                [checked]="selectedRessourceIds().includes(r.id)"
+                (change)="toggleRessource(r.id)"
+              />
+              <div>
+                <strong>{{ r.code }}</strong> — {{ r.libelle }}
+                <div class="sub">{{ r.type }}</div>
+              </div>
+            </label>
+          }
+        </div>
+      }
+    </div>
+
+    <button type="submit" class="btn-primary" [disabled]="submitting()">
+      @if (submitting()) {
+        Planification en cours...
+      } @else {
+        Planifier la tournee
+      }
+    </button>
+  </form>
+
+  <section class="card">
+    <h2>Tournees planifiees ({{ tournees().length }})</h2>
+    @if (tournees().length === 0) {
+      <p class="muted">Aucune tournee enregistree.</p>
+    } @else {
+      <ul class="item-list">
+        @for (t of tournees(); track t.id) {
+          <li class="item-card">
+            <div class="row-top">
+              <div>
+                <strong>{{ t.code }}</strong> — {{ t.pressoir.nom }}
+              </div>
+              <span class="pill">{{ t.statut }}</span>
+            </div>
+            <div class="meta-row">
+              <span>Chef : {{ t.chefEquipe.prenom }} {{ t.chefEquipe.nom }}</span>
+              <span>{{ t.collectes.length }} collecte(s)</span>
+              <span>{{ t.affectations.length }} ressource(s)</span>
+              @if (t.quantiteTotale !== undefined && t.quantiteTotale !== null) {
+                <span>Total est. {{ t.quantiteTotale }} kg</span>
+              }
+            </div>
+            @if (t.statut === 'PLANIFIEE') {
+              <div class="actions-row">
+                <button type="button" class="btn-reject" (click)="annulerTournee(t.id)">
+                  Annuler la tournee
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

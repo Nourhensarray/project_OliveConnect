@@ -1,0 +1,202 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Agriculteur</span>
+    <h1>Mes collectes &amp; demandes</h1>
+    <p>Consultez, modifiez ou annulez vos demandes et collectes avant leur demarrage.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <section class="card">
+    <h2>Mes collectes ({{ collectes().length }})</h2>
+    @if (loading()) {
+      <p class="muted">Chargement...</p>
+    } @else if (collectes().length === 0) {
+      <p class="muted">Aucune collecte planifiee pour le moment.</p>
+    } @else {
+      <ul class="item-list">
+        @for (c of collectes(); track c.id) {
+          <li class="item-card">
+            <div class="row-top">
+              <div>
+                <strong>{{ c.verger.code }}</strong> — {{ c.verger.nom }}
+              </div>
+              <div class="badges">
+                @if (c.urgente) {
+                  <span class="pill urgent">URGENTE</span>
+                }
+                <span class="pill">{{ c.statut }}</span>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span>Date prevue : <strong>{{ c.datePrevue }}</strong></span>
+              @if (c.quantiteEstimee !== undefined && c.quantiteEstimee !== null) {
+                <span>Estimee : {{ c.quantiteEstimee }} kg</span>
+              }
+              @if (c.quantiteRecoltee !== undefined && c.quantiteRecoltee !== null) {
+                <span>Recoltee : <strong>{{ c.quantiteRecoltee }} kg</strong></span>
+              }
+            </div>
+
+            @if (c.statut === 'A_PLANIFIER' || c.statut === 'PLANIFIEE') {
+              @if (editingCollecteId() === c.id) {
+                <div class="edit-box">
+                  <div class="grid-2">
+                    <label class="field">
+                      <span>Date prevue *</span>
+                      <input
+                        type="date"
+                        [min]="todayIso"
+                        [ngModel]="collecteDatePrevue()"
+                        (ngModelChange)="collecteDatePrevue.set($event)"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>Quantite estimee (kg)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="10"
+                        [ngModel]="collecteQuantite()"
+                        (ngModelChange)="collecteQuantite.set($event)"
+                      />
+                    </label>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" class="btn-primary-sm" (click)="sauvegarderCollecte(c)">
+                      Enregistrer
+                    </button>
+                    <button type="button" class="btn-link" (click)="fermerEditCollecte()">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="btn-group">
+                  <button type="button" class="btn-secondary-sm" (click)="ouvrirEditCollecte(c)">
+                    Modifier
+                  </button>
+                  <button type="button" class="btn-danger-sm" (click)="annulerCollecte(c)">
+                    Annuler la collecte
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Mes demandes de recolte ({{ demandes().length }})</h2>
+    @if (demandes().length === 0) {
+      <p class="muted">Aucune demande enregistree.</p>
+    } @else {
+      <ul class="item-list">
+        @for (d of demandes(); track d.id) {
+          <li class="item-card">
+            <div class="row-top">
+              <div>
+                <strong>{{ d.numeroSuivi }}</strong> — {{ d.verger.code }} ({{ d.verger.nom }})
+              </div>
+              <div class="badges">
+                <span class="pill" [class.urgent]="d.type === 'URGENTE'">{{ d.type }}</span>
+                <span class="pill">{{ d.statut }}</span>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span>Date souhaitee : <strong>{{ d.dateSouhaitee }}</strong></span>
+              @if (d.quantiteEstimee !== undefined && d.quantiteEstimee !== null) {
+                <span>Estimee : {{ d.quantiteEstimee }} kg</span>
+              }
+            </div>
+
+            @if (d.motifRefus) {
+              <p class="refus-motif">Motif du refus : {{ d.motifRefus }}</p>
+            }
+
+            @if (d.statut === 'SOUMISE') {
+              @if (editingDemandeId() === d.id) {
+                <div class="edit-box">
+                  <div class="grid-2">
+                    <label class="field">
+                      <span>Type *</span>
+                      <select
+                        [ngModel]="demandeType()"
+                        (ngModelChange)="demandeType.set($event)"
+                      >
+                        <option value="PLANIFIEE">PLANIFIEE</option>
+                        <option value="URGENTE">URGENTE</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Date souhaitee *</span>
+                      <input
+                        type="date"
+                        [min]="todayIso"
+                        [ngModel]="demandeDateSouhaitee()"
+                        (ngModelChange)="demandeDateSouhaitee.set($event)"
+                      />
+                    </label>
+                  </div>
+                  <div class="grid-2">
+                    <label class="field">
+                      <span>Quantite estimee (kg)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="10"
+                        [ngModel]="demandeQuantite()"
+                        (ngModelChange)="demandeQuantite.set($event)"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>Remarque</span>
+                      <input
+                        type="text"
+                        [ngModel]="demandeRemarque()"
+                        (ngModelChange)="demandeRemarque.set($event)"
+                      />
+                    </label>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" class="btn-primary-sm" (click)="sauvegarderDemande(d)">
+                      Enregistrer
+                    </button>
+                    <button type="button" class="btn-link" (click)="fermerEditDemande()">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="btn-group">
+                  <button type="button" class="btn-secondary-sm" (click)="ouvrirEditDemande(d)">
+                    Modifier
+                  </button>
+                  <button type="button" class="btn-danger-sm" (click)="annulerDemande(d)">
+                    Annuler la demande
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

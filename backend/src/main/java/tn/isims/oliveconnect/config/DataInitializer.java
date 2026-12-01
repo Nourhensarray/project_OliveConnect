@@ -10,21 +10,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import tn.isims.oliveconnect.entity.Adhesion;
 import tn.isims.oliveconnect.entity.Collecte;
-import tn.isims.oliveconnect.entity.GeoPoint;
 import tn.isims.oliveconnect.entity.ReceptionPressoir;
 import tn.isims.oliveconnect.entity.RefBenne;
 import tn.isims.oliveconnect.entity.RefPressoir;
 import tn.isims.oliveconnect.entity.RefVerger;
 import tn.isims.oliveconnect.entity.Role;
 import tn.isims.oliveconnect.entity.RoleConfig;
+import tn.isims.oliveconnect.entity.SourceStatutVerger;
+import tn.isims.oliveconnect.entity.StatutCollecte;
+import tn.isims.oliveconnect.entity.StatutVerger;
+import tn.isims.oliveconnect.entity.StatutVergerInfo;
 import tn.isims.oliveconnect.entity.User;
 import tn.isims.oliveconnect.entity.Verger;
-import tn.isims.oliveconnect.entity.VergerStatut;
 import tn.isims.oliveconnect.repository.CollecteRepository;
 import tn.isims.oliveconnect.repository.DroitRepository;
 import tn.isims.oliveconnect.repository.ReceptionPressoirRepository;
@@ -141,58 +144,74 @@ public class DataInitializer implements CommandLineRunner {
                     .orElse(farmers.size() > 1 ? farmers.get(1) : farmer1);
 
             Instant now = Instant.now();
+            ObjectId farmer1Id = ObjectId.isValid(farmer1.getId()) ? new ObjectId(farmer1.getId()) : new ObjectId();
+            ObjectId farmer2Id = ObjectId.isValid(farmer2.getId()) ? new ObjectId(farmer2.getId()) : new ObjectId();
             vergerRepository.saveAll(List.of(
-                    new Verger(
-                            "VRG-SFX-01",
-                            "Domaine El Olives Nord",
-                            true,
-                            farmer1.getId(),
-                            "Sfax - Route de Mahdia",
-                            14.5,
-                            420,
-                            "Chemlali",
-                            new VergerStatut("MATURE", "INITIAL", "2026-2027", now),
-                            new GeoPoint(10.805, 34.812),
-                            List.of()
-                    ),
-                    new Verger(
-                            "VRG-SFX-02",
-                            "Oliveraie Les Oliviers d'Or",
-                            true,
-                            farmer1.getId(),
-                            "Sfax - Agareb",
-                            8.2,
-                            240,
-                            "Chemlali",
-                            new VergerStatut("EN_RECOLTE", "INITIAL", "2026-2027", now),
-                            new GeoPoint(10.461, 34.742),
-                            List.of()
-                    ),
-                    new Verger(
-                            "VRG-SFX-03",
-                            "Parcelle Chihia Sud",
-                            true,
-                            farmer2.getId(),
-                            "Sfax - Chihia",
-                            11.0,
-                            310,
-                            "Chetoui",
-                            new VergerStatut("NON_MUR", "INITIAL", "2026-2027", now),
-                            new GeoPoint(10.715, 34.775),
-                            List.of()
-                    )
+                    Verger.builder()
+                            .code("VRG-SFX-01")
+                            .nom("Domaine El Olives Nord")
+                            .actif(true)
+                            .agriculteurId(farmer1Id)
+                            .superficie(14.5)
+                            .nbArbres(420)
+                            .statut(StatutVergerInfo.builder()
+                                    .valeur(StatutVerger.MATURE)
+                                    .source(SourceStatutVerger.INITIAL)
+                                    .campagne("2026-2027")
+                                    .date(now)
+                                    .build())
+                            .localisation(new GeoJsonPoint(10.805, 34.812))
+                            .parcelles(List.of())
+                            .build(),
+                    Verger.builder()
+                            .code("VRG-SFX-02")
+                            .nom("Oliveraie Les Oliviers d'Or")
+                            .actif(true)
+                            .agriculteurId(farmer1Id)
+                            .superficie(8.2)
+                            .nbArbres(240)
+                            .statut(StatutVergerInfo.builder()
+                                    .valeur(StatutVerger.EN_RECOLTE)
+                                    .source(SourceStatutVerger.INITIAL)
+                                    .campagne("2026-2027")
+                                    .date(now)
+                                    .build())
+                            .localisation(new GeoJsonPoint(10.461, 34.742))
+                            .parcelles(List.of())
+                            .build(),
+                    Verger.builder()
+                            .code("VRG-SFX-03")
+                            .nom("Parcelle Chihia Sud")
+                            .actif(true)
+                            .agriculteurId(farmer2Id)
+                            .superficie(11.0)
+                            .nbArbres(310)
+                            .statut(StatutVergerInfo.builder()
+                                    .valeur(StatutVerger.NON_MUR)
+                                    .source(SourceStatutVerger.INITIAL)
+                                    .campagne("2026-2027")
+                                    .date(now)
+                                    .build())
+                            .localisation(new GeoJsonPoint(10.715, 34.775))
+                            .parcelles(List.of())
+                            .build()
             ));
         } else {
-            // Normalise d'éventuels anciens documents vergers (agriculteurId String -> ObjectId)
+            // Normalise d'éventuels anciens documents vergers
             List<Verger> existingVergers = vergerRepository.findAll();
             boolean changed = false;
             for (Verger v : existingVergers) {
                 if (v.getStatut() == null) {
-                    v.setStatut(new VergerStatut("NON_MUR", "INITIAL", "2026-2027", Instant.now()));
+                    v.setStatut(StatutVergerInfo.builder()
+                            .valeur(StatutVerger.NON_MUR)
+                            .source(SourceStatutVerger.INITIAL)
+                            .campagne("2026-2027")
+                            .date(Instant.now())
+                            .build());
                     changed = true;
                 }
                 if (v.getLocalisation() == null) {
-                    v.setLocalisation(new GeoPoint(10.76, 34.74));
+                    v.setLocalisation(new GeoJsonPoint(10.76, 34.74));
                     changed = true;
                 }
             }
@@ -226,7 +245,7 @@ public class DataInitializer implements CommandLineRunner {
             if (receptionPressoirRepository.count() == 0) {
                 RefBenne benne1 = new RefBenne(new ObjectId().toHexString(), "BNE-01", 6000);
                 RefBenne benne2 = new RefBenne(new ObjectId().toHexString(), "BNE-02", 8000);
-                RefPressoir pressoir = new RefPressoir(new ObjectId().toHexString(), "PRS-SFX-01", "Pressoir El Baraka");
+                RefPressoir pressoir = new RefPressoir(new ObjectId(), "PRS-SFX-01", "Pressoir El Baraka");
 
                 receptionPressoirRepository.saveAll(List.of(
                         buildReception(base.plus(1, ChronoUnit.DAYS), 5400, 5500, "EXTRA", 0.90, tournee1, benne1, pressoir, adminId),
@@ -247,11 +266,11 @@ public class DataInitializer implements CommandLineRunner {
         c.setUrgente(urgente);
         c.setQuantiteEstimee(estimee);
         c.setQuantiteRecoltee(recoltee);
-        c.setStatut("TERMINEE");
+        c.setStatut(StatutCollecte.TERMINEE);
         c.setAgriculteurId(v.getAgriculteurId());
         c.setVerger(new RefVerger(v.getId(), v.getCode(), v.getNom()));
-        c.setDemandeId(new ObjectId().toHexString());
-        c.setTourneeId(tourneeId);
+        c.setDemandeId(new ObjectId());
+        c.setTourneeId(ObjectId.isValid(tourneeId) ? new ObjectId(tourneeId) : new ObjectId());
         return c;
     }
 

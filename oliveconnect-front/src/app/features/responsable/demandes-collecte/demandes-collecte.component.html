@@ -1,0 +1,169 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Responsable Collecte</span>
+    <h1>Demandes de recolte &amp; Collectes</h1>
+    <p>Validez ou refusez les demandes soumises et suivez les collectes a planifier.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <section class="card">
+    <div class="list-header">
+      <h2>Demandes de recolte ({{ filteredDemandes().length }})</h2>
+      <div class="filter-pills" role="group" aria-label="Filtrer par statut">
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'SOUMISE'"
+          (click)="setFilter('SOUMISE')"
+        >
+          Soumises
+        </button>
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'VALIDEE'"
+          (click)="setFilter('VALIDEE')"
+        >
+          Validees
+        </button>
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'REFUSEE'"
+          (click)="setFilter('REFUSEE')"
+        >
+          Refusees
+        </button>
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="filter() === 'ALL'"
+          (click)="setFilter('ALL')"
+        >
+          Toutes
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Chargement des demandes...</p>
+    } @else if (filteredDemandes().length === 0) {
+      <p class="muted">Aucune demande dans cette categorie.</p>
+    } @else {
+      <ul class="item-list">
+        @for (d of filteredDemandes(); track d.id) {
+          <li class="item-card" [class.urgent-card]="d.type === 'URGENTE'">
+            <div class="row-top">
+              <div>
+                <strong>{{ d.numeroSuivi }}</strong> — {{ d.verger.code }} ({{ d.verger.nom }})
+              </div>
+              <div class="badges">
+                <span class="pill" [class.urgent]="d.type === 'URGENTE'">{{ d.type }}</span>
+                <span class="pill">{{ d.statut }}</span>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span>Date souhaitee : <strong>{{ d.dateSouhaitee }}</strong></span>
+              @if (d.quantiteEstimee !== undefined && d.quantiteEstimee !== null) {
+                <span>Est. {{ d.quantiteEstimee }} kg</span>
+              }
+            </div>
+
+            @if (d.remarque) {
+              <p class="remarque">{{ d.remarque }}</p>
+            }
+
+            @if (d.motifRefus) {
+              <p class="refus-motif">Motif du refus : {{ d.motifRefus }}</p>
+            }
+
+            @if (d.statut === 'SOUMISE') {
+              <div class="actions-bar">
+                <label class="date-label">
+                  Date prevue :
+                  <input
+                    type="date"
+                    [ngModel]="datePrevueMap()[d.id] || d.dateSouhaitee"
+                    (ngModelChange)="updateDatePrevue(d.id, $event)"
+                  />
+                </label>
+                <div class="btn-group">
+                  <button type="button" class="btn-validate" (click)="valider(d)">
+                    Valider
+                  </button>
+                  <button type="button" class="btn-reject" (click)="ouvrirRefus(d.id)">
+                    Refuser
+                  </button>
+                </div>
+              </div>
+
+              @if (refusingId() === d.id) {
+                <div class="refus-box">
+                  <input
+                    type="text"
+                    placeholder="Motif du refus (obligatoire)"
+                    [ngModel]="motifRefus()"
+                    (ngModelChange)="motifRefus.set($event)"
+                  />
+                  <div class="btn-group">
+                    <button type="button" class="btn-reject" (click)="confirmerRefus(d)">
+                      Confirmer refus
+                    </button>
+                    <button type="button" class="btn-link" (click)="annulerRefus()">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Collectes a planifier ({{ collectesAPlanifier().length }})</h2>
+    @if (collectesAPlanifier().length === 0) {
+      <p class="muted">Aucune collecte en attente de planification.</p>
+    } @else {
+      <ul class="item-list">
+        @for (c of collectesAPlanifier(); track c.id) {
+          <li class="item-card" [class.urgent-card]="c.urgente">
+            <div class="row-top">
+              <div>
+                <strong>{{ c.verger.code }}</strong> — {{ c.verger.nom }}
+              </div>
+              <div class="badges">
+                @if (c.urgente) {
+                  <span class="pill urgent">URGENTE</span>
+                }
+                <span class="pill">{{ c.statut }}</span>
+              </div>
+            </div>
+            <div class="meta-row">
+              <span>Date prevue : <strong>{{ c.datePrevue }}</strong></span>
+              @if (c.quantiteEstimee !== undefined && c.quantiteEstimee !== null) {
+                <span>Est. {{ c.quantiteEstimee }} kg</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

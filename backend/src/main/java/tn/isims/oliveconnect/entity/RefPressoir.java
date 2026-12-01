@@ -1,45 +1,20 @@
 package tn.isims.oliveconnect.entity;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.mapping.Field;
-import org.springframework.data.mongodb.core.mapping.FieldType;
 
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RefPressoir {
 
-    @Field(value = "_id", targetType = FieldType.OBJECT_ID)
-    private String id;
+    @Field("_id")
+    private ObjectId id;
     private String code;
     private String nom;
-
-    public RefPressoir() {
-    }
-
-    public RefPressoir(String id, String code, String nom) {
-        this.id = id;
-        this.code = code;
-        this.nom = nom;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
-
-    public String getNom() {
-        return nom;
-    }
-
-    public void setNom(String nom) {
-        this.nom = nom;
-    }
 }

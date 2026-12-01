@@ -1,145 +1,278 @@
 package tn.isims.oliveconnect.service;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.http.HttpStatus;
+import lombok.RequiredArgsConstructor;
+import org.bson.types.ObjectId;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
-
-import tn.isims.oliveconnect.dto.CreateVergerRequest;
+import tn.isims.oliveconnect.dto.LocalisationDto;
+import tn.isims.oliveconnect.dto.ParcelleRequest;
+import tn.isims.oliveconnect.dto.ParcelleResponse;
+import tn.isims.oliveconnect.dto.RefVarieteDto;
+import tn.isims.oliveconnect.dto.StatutVergerDto;
 import tn.isims.oliveconnect.dto.VergerResponse;
-import tn.isims.oliveconnect.entity.GeoPoint;
+import tn.isims.oliveconnect.dto.VergerSaveRequest;
+import tn.isims.oliveconnect.entity.Parcelle;
+import tn.isims.oliveconnect.entity.RefVariete;
 import tn.isims.oliveconnect.entity.Role;
-import tn.isims.oliveconnect.entity.User;
+import tn.isims.oliveconnect.entity.SourceStatutVerger;
+import tn.isims.oliveconnect.entity.StatutVerger;
+import tn.isims.oliveconnect.entity.StatutVergerInfo;
+import tn.isims.oliveconnect.entity.Variete;
 import tn.isims.oliveconnect.entity.Verger;
-import tn.isims.oliveconnect.entity.VergerStatut;
-import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.exception.BusinessValidationException;
+import tn.isims.oliveconnect.exception.ConflictException;
+import tn.isims.oliveconnect.exception.ForbiddenOperationException;
+import tn.isims.oliveconnect.exception.ResourceNotFoundException;
+import tn.isims.oliveconnect.repository.VarieteRepository;
 import tn.isims.oliveconnect.repository.VergerRepository;
-import tn.isims.oliveconnect.security.CustomUserDetails;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class VergerService {
 
-    private static final Set<String> VALID_MATURITY = Set.of(
-            "NON_MUR", "MATURE", "EN_RECOLTE", "RECOLTE"
-    );
-
     private final VergerRepository vergerRepository;
-    private final UserRepository userRepository;
+    private final VarieteRepository varieteRepository;
+    private final CurrentUserService currentUserService;
+    private final MongoTemplate mongoTemplate;
 
-    public VergerService(VergerRepository vergerRepository, UserRepository userRepository) {
-        this.vergerRepository = vergerRepository;
-        this.userRepository = userRepository;
-    }
+    public VergerResponse creerVerger(VergerSaveRequest request) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        String code = request.code().trim();
 
-    public List<VergerResponse> getAccessibleVergers(CustomUserDetails userDetails) {
-        List<String> droits = userDetails.getDroits();
-        List<Verger> vergers;
-
-        if (droits.contains("CONSULTER_TOUS_VERGERS")) {
-            vergers = vergerRepository.findAll();
-        } else if (droits.contains("CONSULTER_SES_VERGERS")) {
-            vergers = vergerRepository.findByAgriculteurId(userDetails.getUser().getId());
-        } else {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Vous n'avez pas les droits nécessaires pour consulter les vergers"
-            );
-        }
-
-        Map<String, String> ownerNames = userRepository.findAll().stream()
-                .collect(Collectors.toMap(
-                        User::getId,
-                        u -> u.getPrenom() + " " + u.getNom(),
-                        (a, b) -> a
-                ));
-
-        return vergers.stream()
-                .map(v -> toResponse(v, ownerNames.getOrDefault(v.getAgriculteurId(), "Non assigné")))
-                .toList();
-    }
-
-    public VergerResponse createVerger(CreateVergerRequest request, CustomUserDetails userDetails) {
-        String code = request.code().trim().toUpperCase(Locale.ROOT);
         if (vergerRepository.existsByCode(code)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Un verger avec ce code existe déjà : " + code);
+            throw new ConflictException("Un verger avec ce code existe deja : " + code);
         }
 
-        String ownerId;
-        String ownerName;
-        User caller = userDetails.getUser();
-        boolean isAdmin = caller.getRole() == Role.ADMINISTRATEUR;
+        List<Parcelle> parcelles = buildAndValidateParcelles(request.parcelles(), null);
+        double totalSuperficie = calculerSuperficieTotale(parcelles);
+        int totalArbres = calculerNbArbresTotal(parcelles);
 
-        if (isAdmin && request.agriculteurId() != null && !request.agriculteurId().isBlank()) {
-            User owner = userRepository.findById(request.agriculteurId().trim())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Agriculteur introuvable"));
-            if (owner.getRole() != Role.AGRICULTEUR) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Le propriétaire d'un verger doit avoir le rôle Agriculteur");
-            }
-            ownerId = owner.getId();
-            ownerName = owner.getPrenom() + " " + owner.getNom();
-        } else if (caller.getRole() == Role.AGRICULTEUR) {
-            ownerId = caller.getId();
-            ownerName = caller.getPrenom() + " " + caller.getNom();
-        } else {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Veuillez sélectionner un agriculteur propriétaire");
-        }
+        StatutVergerInfo statutInitial = StatutVergerInfo.builder()
+                .valeur(request.statutInitial() != null ? request.statutInitial() : StatutVerger.NON_MUR)
+                .source(SourceStatutVerger.INITIAL)
+                .campagne(resolveCampagne(request.campagne()))
+                .date(Instant.now())
+                .build();
 
-        String maturite = request.statutMaturite() != null
-                && VALID_MATURITY.contains(request.statutMaturite().trim().toUpperCase(Locale.ROOT))
-                ? request.statutMaturite().trim().toUpperCase(Locale.ROOT)
-                : "NON_MUR";
+        Verger verger = Verger.builder()
+                .code(code)
+                .nom(request.nom().trim())
+                .actif(true)
+                .agriculteurId(agriculteurId)
+                .localisation(new GeoJsonPoint(request.localisation().longitude(), request.localisation().latitude()))
+                .parcelles(parcelles)
+                .superficie(totalSuperficie)
+                .nbArbres(totalArbres)
+                .statut(statutInitial)
+                .rendementEstime(request.rendementEstime())
+                .build();
 
-        double lon = request.longitude() != null ? request.longitude() : 10.7600;
-        double lat = request.latitude() != null ? request.latitude() : 34.7406;
-
-        Verger verger = new Verger(
-                code,
-                request.nom().trim(),
-                true,
-                ownerId,
-                UserMapper.trimToNull(request.region()),
-                request.superficie(),
-                request.nbArbres(),
-                UserMapper.trimToNull(request.varietePrincipale()),
-                new VergerStatut(maturite, "INITIAL", "2026-2027", Instant.now()),
-                new GeoPoint(lon, lat),
-                List.of()
-        );
-
-        Verger saved = vergerRepository.save(verger);
-        return toResponse(saved, ownerName);
+        return toResponse(saveWithDuplicateTranslation(verger));
     }
 
-    private VergerResponse toResponse(Verger v, String ownerName) {
-        String maturite = v.getStatut() != null ? v.getStatut().getValeur() : "NON_MUR";
-        String variete = v.getVarietePrincipale();
-        if ((variete == null || variete.isBlank()) && v.getParcelles() != null && !v.getParcelles().isEmpty()) {
-            variete = v.getParcelles().get(0).getVariete() != null
-                    ? v.getParcelles().get(0).getVariete().getNom()
-                    : null;
+    public VergerResponse modifierVerger(String id, VergerSaveRequest request) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        Verger verger = findOwnedVerger(id, agriculteurId);
+
+        if (!Boolean.TRUE.equals(verger.getActif())) {
+            throw new ConflictException("Impossible de modifier un verger annule");
         }
+
+        String code = request.code().trim();
+        if (vergerRepository.existsByCodeAndIdNot(code, verger.getId())) {
+            throw new ConflictException("Un verger avec ce code existe deja : " + code);
+        }
+
+        List<Parcelle> parcelles = buildAndValidateParcelles(request.parcelles(), verger.getId());
+        verger.setCode(code);
+        verger.setNom(request.nom().trim());
+        verger.setLocalisation(new GeoJsonPoint(request.localisation().longitude(), request.localisation().latitude()));
+        verger.setParcelles(parcelles);
+        verger.setSuperficie(calculerSuperficieTotale(parcelles));
+        verger.setNbArbres(calculerNbArbresTotal(parcelles));
+        verger.setRendementEstime(request.rendementEstime());
+
+        return toResponse(saveWithDuplicateTranslation(verger));
+    }
+
+    public VergerResponse annulerVerger(String id) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        Verger verger = findOwnedVerger(id, agriculteurId);
+
+        if (!Boolean.TRUE.equals(verger.getActif())) {
+            throw new ConflictException("Ce verger est deja annule");
+        }
+
+        verger.setActif(false);
+        return toResponse(vergerRepository.save(verger));
+    }
+
+    public VergerResponse consulterVerger(String id) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        return toResponse(findOwnedVerger(id, agriculteurId));
+    }
+
+    public List<VergerResponse> listerMesVergers(Boolean actif) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        List<Verger> vergers = Boolean.TRUE.equals(actif)
+                ? vergerRepository.findByAgriculteurIdAndActifTrue(agriculteurId)
+                : vergerRepository.findByAgriculteurId(agriculteurId);
+
+        if (Boolean.FALSE.equals(actif)) {
+            vergers = vergers.stream().filter(v -> Boolean.FALSE.equals(v.getActif())).toList();
+        }
+        return vergers.stream().map(this::toResponse).toList();
+    }
+
+    private Verger findOwnedVerger(String rawId, ObjectId agriculteurId) {
+        if (!ObjectId.isValid(rawId)) {
+            throw new BusinessValidationException("Identifiant de verger invalide");
+        }
+        Verger verger = vergerRepository.findById(new ObjectId(rawId))
+                .orElseThrow(() -> new ResourceNotFoundException("Verger introuvable"));
+        if (!agriculteurId.equals(verger.getAgriculteurId())) {
+            throw new ForbiddenOperationException("Ce verger ne vous appartient pas");
+        }
+        return verger;
+    }
+
+    private List<Parcelle> buildAndValidateParcelles(List<ParcelleRequest> requests, ObjectId excludeVergerId) {
+        if (requests == null || requests.isEmpty() || requests.size() > 50) {
+            throw new BusinessValidationException("Un verger doit contenir entre 1 et 50 parcelles");
+        }
+
+        Set<String> seenCodes = new HashSet<>();
+        List<Parcelle> parcelles = new ArrayList<>(requests.size());
+
+        for (ParcelleRequest req : requests) {
+            String parcelleCode = req.code().trim();
+            if (!seenCodes.add(parcelleCode)) {
+                throw new ConflictException("Code de parcelle en doublon dans le verger : " + parcelleCode);
+            }
+            if (req.superficie() == null || req.superficie() <= 0) {
+                throw new BusinessValidationException("La superficie d'une parcelle doit etre strictement positive");
+            }
+            if (req.nbArbres() == null || req.nbArbres() < 0) {
+                throw new BusinessValidationException("Le nombre d'arbres doit etre positif ou nul");
+            }
+            if (!ObjectId.isValid(req.varieteId())) {
+                throw new BusinessValidationException("Identifiant de variete invalide : " + req.varieteId());
+            }
+
+            Variete variete = varieteRepository.findById(new ObjectId(req.varieteId()))
+                    .orElseThrow(() -> new ResourceNotFoundException("Variete introuvable : " + req.varieteId()));
+
+            parcelles.add(Parcelle.builder()
+                    .code(parcelleCode)
+                    .superficie(req.superficie())
+                    .nbArbres(req.nbArbres())
+                    .variete(RefVariete.builder()
+                            .id(variete.getId())
+                            .code(variete.getCode())
+                            .nom(variete.getNom())
+                            .typeOlive(variete.getTypeOlive())
+                            .build())
+                    .build());
+        }
+
+        verifierUniciteCodesParcellesEnBase(seenCodes, excludeVergerId);
+        return parcelles;
+    }
+
+    private void verifierUniciteCodesParcellesEnBase(Set<String> codes, ObjectId excludeVergerId) {
+        Criteria criteria = Criteria.where("parcelles.code").in(codes);
+        if (excludeVergerId != null) {
+            criteria = criteria.and("_id").ne(excludeVergerId);
+        }
+        Verger conflictVerger = mongoTemplate.findOne(Query.query(criteria), Verger.class);
+        if (conflictVerger != null && conflictVerger.getParcelles() != null) {
+            String duplicateCode = conflictVerger.getParcelles().stream()
+                    .map(Parcelle::getCode)
+                    .filter(codes::contains)
+                    .findFirst()
+                    .orElse("");
+            throw new ConflictException("Code de parcelle deja utilise dans un autre verger : " + duplicateCode);
+        }
+    }
+
+    private Verger saveWithDuplicateTranslation(Verger verger) {
+        try {
+            return vergerRepository.save(verger);
+        } catch (DuplicateKeyException ex) {
+            String msg = ex.getMessage();
+            if (msg != null && msg.contains("parcelles.code")) {
+                throw new ConflictException("Code de parcelle deja utilise dans un autre verger");
+            }
+            throw new ConflictException("Un verger avec ce code existe deja");
+        }
+    }
+
+    private double calculerSuperficieTotale(List<Parcelle> parcelles) {
+        double sum = parcelles.stream().mapToDouble(Parcelle::getSuperficie).sum();
+        return Math.round(sum * 10000.0) / 10000.0;
+    }
+
+    private int calculerNbArbresTotal(List<Parcelle> parcelles) {
+        return parcelles.stream().mapToInt(Parcelle::getNbArbres).sum();
+    }
+
+    private String resolveCampagne(String requested) {
+        if (requested != null && !requested.isBlank()) {
+            return requested.trim();
+        }
+        LocalDate now = LocalDate.now(ZoneOffset.UTC);
+        int startYear = now.getMonthValue() >= 9 ? now.getYear() : now.getYear() - 1;
+        return startYear + "-" + (startYear + 1);
+    }
+
+    private VergerResponse toResponse(Verger v) {
+        LocalisationDto loc = v.getLocalisation() == null ? null : new LocalisationDto(
+                v.getLocalisation().getX(),
+                v.getLocalisation().getY()
+        );
+        List<ParcelleResponse> parcelleResponses = v.getParcelles() == null ? List.of() : v.getParcelles().stream()
+                .map(p -> new ParcelleResponse(
+                        p.getCode(),
+                        p.getSuperficie(),
+                        p.getNbArbres(),
+                        p.getVariete() == null ? null : new RefVarieteDto(
+                                p.getVariete().getId() != null ? p.getVariete().getId().toHexString() : null,
+                                p.getVariete().getCode(),
+                                p.getVariete().getNom(),
+                                p.getVariete().getTypeOlive()
+                        )
+                ))
+                .toList();
+        StatutVergerDto statutDto = v.getStatut() == null ? null : new StatutVergerDto(
+                v.getStatut().getValeur(),
+                v.getStatut().getSource(),
+                v.getStatut().getCampagne(),
+                v.getStatut().getDate()
+        );
         return new VergerResponse(
-                v.getId(),
+                v.getId() != null ? v.getId().toHexString() : null,
                 v.getCode(),
                 v.getNom(),
-                v.isActif(),
-                v.getAgriculteurId(),
-                ownerName,
-                v.getRegion() != null ? v.getRegion() : "Non renseignée",
+                v.getActif(),
+                v.getAgriculteurId() != null ? v.getAgriculteurId().toHexString() : null,
+                loc,
+                parcelleResponses,
                 v.getSuperficie(),
                 v.getNbArbres(),
-                variete != null ? variete : "Non renseignée",
-                maturite
+                statutDto,
+                v.getRendementEstime()
         );
     }
 }

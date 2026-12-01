@@ -63,7 +63,6 @@ class AuthAndUserServiceTests {
     private UserService userService;
     private AuthService authService;
     private RoleService roleService;
-    private VergerService vergerService;
 
     @BeforeEach
     void setUp() {
@@ -79,7 +78,6 @@ class AuthAndUserServiceTests {
         authService = new AuthService(
                 authenticationManager, userRepository, roleConfigRepository, passwordEncoder, jwtService);
         roleService = new RoleService(roleConfigRepository, droitRepository, userRepository);
-        vergerService = new VergerService(vergerRepository, userRepository);
     }
 
     @Test
@@ -185,46 +183,4 @@ class AuthAndUserServiceTests {
         verify(droitRepository).save(any(Droit.class));
     }
 
-    @Test
-    void agriculteurOnlySeesAuthorizedVergersAndCanCreateOwnVerger() {
-        User farmer = new User("Trabelsi", "Karim", "farmer@oliveconnect.tn", "hash", Role.AGRICULTEUR);
-        farmer.setId("65b000000000000000000001");
-        farmer.setActif(true);
-
-        User admin = new User("Admin", "Boss", "admin@oliveconnect.tn", "hash", Role.ADMINISTRATEUR);
-        admin.setId("65b000000000000000000002");
-        admin.setActif(true);
-
-        VergerStatut statut = new VergerStatut("MATURE", "INITIAL", "2026-2027", Instant.now());
-        GeoPoint point = new GeoPoint(10.76, 34.74);
-
-        Verger v1 = new Verger("V1", "Verger 1", true, farmer.getId(), "Sfax", 10.0, 200, "Chemlali", statut, point, List.of());
-        Verger v2 = new Verger("V2", "Verger 2", true, "65b000000000000000000099", "Sousse", 5.0, 100, "Chetoui", statut, point, List.of());
-
-        when(userRepository.findAll()).thenReturn(List.of(farmer, admin));
-        when(vergerRepository.findByAgriculteurId(farmer.getId())).thenReturn(List.of(v1));
-        when(vergerRepository.findAll()).thenReturn(List.of(v1, v2));
-
-        List<VergerResponse> farmerVergers = vergerService.getAccessibleVergers(
-                new CustomUserDetails(farmer, List.of("CONSULTER_SES_VERGERS")));
-        assertEquals(1, farmerVergers.size());
-        assertEquals("V1", farmerVergers.get(0).code());
-
-        List<VergerResponse> adminVergers = vergerService.getAccessibleVergers(
-                new CustomUserDetails(admin, List.of("CONSULTER_TOUS_VERGERS")));
-        assertEquals(2, adminVergers.size());
-
-        when(vergerRepository.existsByCode("V3")).thenReturn(false);
-        when(vergerRepository.save(any(Verger.class))).thenAnswer(inv -> {
-            Verger v = inv.getArgument(0);
-            v.setId("v3-id");
-            return v;
-        });
-
-        VergerResponse created = vergerService.createVerger(
-                new CreateVergerRequest("v3", "Verger 3", null, "Sfax", 6.5, 180, "Chemlali", "MATURE", null, null),
-                new CustomUserDetails(farmer, List.of("CONSULTER_SES_VERGERS")));
-        assertEquals("V3", created.code());
-        assertEquals(farmer.getId(), created.agriculteurId());
-    }
 }

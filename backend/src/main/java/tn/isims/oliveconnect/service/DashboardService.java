@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 
 import tn.isims.oliveconnect.dto.DashboardResponse;
@@ -52,7 +53,9 @@ public class DashboardService {
         if (droits.contains("CONSULTER_TOUS_VERGERS")) {
             vergersCount = vergerRepository.count();
         } else if (droits.contains("CONSULTER_SES_VERGERS")) {
-            vergersCount = vergerRepository.findByAgriculteurId(user.getId()).size();
+            vergersCount = ObjectId.isValid(user.getId())
+                    ? vergerRepository.findByAgriculteurId(new ObjectId(user.getId())).size()
+                    : 0L;
         }
 
         Map<String, Long> repartition = new LinkedHashMap<>();

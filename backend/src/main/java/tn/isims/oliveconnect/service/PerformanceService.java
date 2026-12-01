@@ -170,7 +170,8 @@ public class PerformanceService {
                 mongoTemplate.aggregate(aggregation, "collectes", Document.class);
 
         Map<String, Verger> vergerMap = vergerRepository.findAll().stream()
-                .collect(Collectors.toMap(Verger::getId, v -> v, (a, b) -> a));
+                .filter(v -> v.getId() != null)
+                .collect(Collectors.toMap(v -> v.getId().toHexString(), v -> v, (a, b) -> a));
 
         List<RendementVergerKpi> list = new ArrayList<>();
         for (Document doc : results.getMappedResults()) {

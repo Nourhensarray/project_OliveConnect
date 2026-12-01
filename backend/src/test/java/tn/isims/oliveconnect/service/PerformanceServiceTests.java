@@ -13,13 +13,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 
 import tn.isims.oliveconnect.dto.PerformanceDashboardResponse;
-import tn.isims.oliveconnect.entity.GeoPoint;
 import tn.isims.oliveconnect.entity.Role;
+import tn.isims.oliveconnect.entity.SourceStatutVerger;
+import tn.isims.oliveconnect.entity.StatutVerger;
+import tn.isims.oliveconnect.entity.StatutVergerInfo;
 import tn.isims.oliveconnect.entity.User;
 import tn.isims.oliveconnect.entity.Verger;
-import tn.isims.oliveconnect.entity.VergerStatut;
 import tn.isims.oliveconnect.repository.IndicateurRepository;
 import tn.isims.oliveconnect.repository.VergerRepository;
 import tn.isims.oliveconnect.security.CustomUserDetails;
@@ -56,12 +58,23 @@ class PerformanceServiceTests {
         admin.setId("65b000000000000000000001");
         admin.setActif(true);
 
-        Verger verger = new Verger(
-                "VRG-01", "Verger Nord", true, "65b000000000000000000002",
-                "Sfax", 10.0, 250, "Chemlali",
-                new VergerStatut("MATURE", "INITIAL", "2026-2027", Instant.now()),
-                new GeoPoint(10.76, 34.74), List.of());
-        verger.setId(vergerId.toHexString());
+        Verger verger = Verger.builder()
+                .id(vergerId)
+                .code("VRG-01")
+                .nom("Verger Nord")
+                .actif(true)
+                .agriculteurId(new ObjectId("65b000000000000000000002"))
+                .superficie(10.0)
+                .nbArbres(250)
+                .statut(StatutVergerInfo.builder()
+                        .valeur(StatutVerger.MATURE)
+                        .source(SourceStatutVerger.INITIAL)
+                        .campagne("2026-2027")
+                        .date(Instant.now())
+                        .build())
+                .localisation(new GeoJsonPoint(10.76, 34.74))
+                .parcelles(List.of())
+                .build();
 
         when(vergerRepository.findAll()).thenReturn(List.of(verger));
 

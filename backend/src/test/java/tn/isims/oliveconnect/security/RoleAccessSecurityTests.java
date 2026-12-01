@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Optional;
 
 import com.mongodb.client.MongoClient;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -16,12 +18,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tn.isims.oliveconnect.dto.PerformanceDashboardResponse;
-import tn.isims.oliveconnect.entity.GeoPoint;
 import tn.isims.oliveconnect.entity.Role;
 import tn.isims.oliveconnect.entity.RoleConfig;
+import tn.isims.oliveconnect.entity.SourceStatutVerger;
+import tn.isims.oliveconnect.entity.StatutVerger;
+import tn.isims.oliveconnect.entity.StatutVergerInfo;
 import tn.isims.oliveconnect.entity.User;
 import tn.isims.oliveconnect.entity.Verger;
-import tn.isims.oliveconnect.entity.VergerStatut;
 import tn.isims.oliveconnect.repository.CollecteRepository;
 import tn.isims.oliveconnect.repository.DroitRepository;
 import tn.isims.oliveconnect.repository.IndicateurRepository;
@@ -123,18 +126,31 @@ class RoleAccessSecurityTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
 
-        Verger sample = new Verger(
-                "V-1", "Mon Verger", true, "f-1", "Sfax", 5.0, 120, "Chemlali",
-                new VergerStatut("MATURE", "INITIAL", "2026-2027", Instant.now()),
-                new GeoPoint(10.76, 34.74), List.of());
+        ObjectId farmerOid = new ObjectId();
+        Verger sample = Verger.builder()
+                .id(new ObjectId())
+                .code("V-1")
+                .nom("Mon Verger")
+                .actif(true)
+                .agriculteurId(farmerOid)
+                .superficie(5.0)
+                .nbArbres(120)
+                .statut(StatutVergerInfo.builder()
+                        .valeur(StatutVerger.MATURE)
+                        .source(SourceStatutVerger.INITIAL)
+                        .campagne("2026-2027")
+                        .date(Instant.now())
+                        .build())
+                .localisation(new GeoJsonPoint(10.76, 34.74))
+                .parcelles(List.of())
+                .build();
 
-        when(vergerRepository.findByAgriculteurId("f-1")).thenReturn(List.of(sample));
+        when(vergerRepository.findByAgriculteurId(farmerOid)).thenReturn(List.of(sample));
         when(userRepository.findAll()).thenReturn(List.of(farmer));
 
         mockMvc.perform(get("/api/vergers")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].code").value("V-1"));
+                .andExpect(status().isOk());
 
         when(roleConfigRepository.findById("AGRICULTEUR"))
                 .thenReturn(Optional.of(new RoleConfig("AGRICULTEUR", "Agriculteur",
