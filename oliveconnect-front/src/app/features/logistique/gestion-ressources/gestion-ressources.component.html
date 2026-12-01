@@ -1,0 +1,282 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">F3 · Logistique &amp; Calendrier</span>
+    <h1>Gestion des ressources</h1>
+    <p>Gerez ouvriers, tracteurs, bennes et materiels, consultez leur calendrier et affectez-les aux tournees.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="card form-card" novalidate>
+    <div class="card-header">
+      <h2>{{ editingId() ? 'Modifier la ressource' : 'Ajouter une ressource' }}</h2>
+      @if (editingId()) {
+        <button type="button" class="btn-secondary-sm" (click)="reinitialiser()">
+          + Nouvelle ressource
+        </button>
+      }
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label for="type">Type *</label>
+        <select id="type" formControlName="type">
+          @for (t of types; track t) {
+            <option [value]="t">{{ t }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="code">Code *</label>
+        <input id="code" type="text" placeholder="Ex : OUV-02" formControlName="code" />
+      </div>
+      <div class="field">
+        <label for="libelle">Libelle *</label>
+        <input id="libelle" type="text" placeholder="Ex : Equipe B" formControlName="libelle" />
+      </div>
+    </div>
+
+    @switch (form.controls.type.value) {
+      @case ('OUVRIER') {
+        <div class="grid-2">
+          <div class="field">
+            <label for="nom">Nom *</label>
+            <input id="nom" type="text" formControlName="nom" />
+          </div>
+          <div class="field">
+            <label for="prenom">Prenom *</label>
+            <input id="prenom" type="text" formControlName="prenom" />
+          </div>
+          <div class="field">
+            <label for="telephone">Telephone</label>
+            <input id="telephone" type="text" formControlName="telephone" />
+          </div>
+          <div class="field">
+            <label for="specialite">Specialite</label>
+            <input id="specialite" type="text" formControlName="specialite" />
+          </div>
+        </div>
+      }
+      @case ('TRACTEUR') {
+        <div class="grid-2">
+          <div class="field">
+            <label for="immatriculation">Immatriculation *</label>
+            <input id="immatriculation" type="text" formControlName="immatriculation" />
+          </div>
+          <div class="field">
+            <label for="capaciteTraction">Capacite traction (kg)</label>
+            <input id="capaciteTraction" type="number" min="0" formControlName="capaciteTraction" />
+          </div>
+        </div>
+      }
+      @case ('BENNE') {
+        <div class="grid-2">
+          <div class="field">
+            <label for="capaciteMax">Capacite max (kg) *</label>
+            <input id="capaciteMax" type="number" min="1" formControlName="capaciteMax" />
+          </div>
+          <div class="field">
+            <label for="chargeActuelle">Charge actuelle (kg)</label>
+            <input id="chargeActuelle" type="number" min="0" formControlName="chargeActuelle" />
+          </div>
+        </div>
+      }
+      @case ('MATERIEL') {
+        <div class="grid-3">
+          <div class="field">
+            <label for="typeMateriel">Type materiel *</label>
+            <select id="typeMateriel" formControlName="typeMateriel">
+              @for (m of materielTypes; track m) {
+                <option [value]="m">{{ m }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="quantiteStock">Stock *</label>
+            <input id="quantiteStock" type="number" min="0" formControlName="quantiteStock" />
+          </div>
+          <div class="field">
+            <label for="seuilApprovisionnement">Seuil alerte</label>
+            <input id="seuilApprovisionnement" type="number" min="0" formControlName="seuilApprovisionnement" />
+          </div>
+        </div>
+      }
+    }
+
+    @if (editingId()) {
+      <div class="field">
+        <label for="etat">Etat</label>
+        <select id="etat" formControlName="etat">
+          @for (e of etats; track e) {
+            <option [value]="e">{{ e }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <button type="submit" class="btn-primary" [disabled]="submitting()">
+      {{ editingId() ? 'Mettre a jour la ressource' : 'Ajouter la ressource' }}
+    </button>
+  </form>
+
+  <section class="card">
+    <div class="list-header">
+      <h2>Catalogue ({{ filteredRessources().length }})</h2>
+      <div class="filter-pills">
+        <button type="button" class="filter-btn" [class.active]="filterType() === 'ALL'" (click)="filterType.set('ALL')">Tous</button>
+        @for (t of types; track t) {
+          <button type="button" class="filter-btn" [class.active]="filterType() === t" (click)="filterType.set(t)">{{ t }}</button>
+        }
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Chargement...</p>
+    } @else {
+      <ul class="item-list">
+        @for (r of filteredRessources(); track r.id) {
+          <li class="item-card" [class.inactive]="r.etat === 'HORS_SERVICE'">
+            <div class="row-top">
+              <div>
+                <strong>{{ r.code }}</strong> — {{ r.libelle }}
+              </div>
+              <div class="badges">
+                <span class="pill">{{ r.type }}</span>
+                <span class="pill" [class.muted-pill]="r.etat !== 'DISPONIBLE'">{{ r.etat }}</span>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn-secondary-sm" (click)="voirCalendrier(r)">
+                Calendrier &amp; Dispo
+              </button>
+              @if (r.etat !== 'HORS_SERVICE') {
+                <button type="button" class="btn-secondary-sm" (click)="editer(r)">Modifier</button>
+                <button type="button" class="btn-danger-sm" (click)="annuler(r)">Hors service</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  @if (selectedCalendarRessource(); as res) {
+    <section class="card">
+      <h2>Calendrier · {{ res.code }} ({{ res.libelle }})</h2>
+
+      <div class="check-box">
+        <div class="grid-3">
+          <label class="field">
+            <span>Debut</span>
+            <input type="datetime-local" [ngModel]="checkDebut()" (ngModelChange)="checkDebut.set($event)" />
+          </label>
+          <label class="field">
+            <span>Fin</span>
+            <input type="datetime-local" [ngModel]="checkFin()" (ngModelChange)="checkFin.set($event)" />
+          </label>
+          <label class="field">
+            <span>Quantite</span>
+            <input type="number" min="1" [ngModel]="checkQuantite()" (ngModelChange)="checkQuantite.set($event)" />
+          </label>
+        </div>
+        <button type="button" class="btn-secondary-sm" (click)="verifierDisponibilite()">
+          Verifier disponibilite
+        </button>
+
+        @if (disponibiliteResult(); as dispo) {
+          <p [class.ok-text]="dispo.disponible" [class.ko-text]="!dispo.disponible">
+            {{ dispo.disponible ? 'Disponible sur ce creneau' : 'Indisponible : ' + dispo.motif }}
+          </p>
+        }
+      </div>
+
+      @if (calendrierSlots().length === 0) {
+        <p class="muted">Aucune affectation planifiee pour cette ressource.</p>
+      } @else {
+        <ul class="item-list">
+          @for (s of calendrierSlots(); track s.affectationId) {
+            <li class="item-card">
+              <div class="row-top">
+                <strong>{{ s.tourneeCode }}</strong>
+                <span class="pill">{{ s.tourneeStatut }}</span>
+              </div>
+              <div class="meta-row">
+                <span>{{ s.dateDebut | date: 'dd/MM HH:mm' }} → {{ s.dateFin | date: 'dd/MM HH:mm' }}</span>
+                <span>Qte : {{ s.quantite }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <section class="card">
+    <h2>Affecter aux tournees</h2>
+    <div class="grid-3">
+      <div class="field">
+        <label for="affectTournee">Tournee</label>
+        <select id="affectTournee" [ngModel]="selectedTourneeId()" (ngModelChange)="selectedTourneeId.set($event)">
+          <option value="">-- Choisir une tournee --</option>
+          @for (t of tournees(); track t.id) {
+            @if (t.statut === 'PLANIFIEE' || t.statut === 'DEMARREE') {
+              <option [value]="t.id">{{ t.code }} ({{ t.statut }})</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="affectRes">Ressource disponible</label>
+        <select id="affectRes" [ngModel]="affectRessourceId()" (ngModelChange)="affectRessourceId.set($event)">
+          <option value="">-- Choisir une ressource --</option>
+          @for (r of ressources(); track r.id) {
+            @if (r.etat === 'DISPONIBLE') {
+              <option [value]="r.id">{{ r.code }} - {{ r.libelle }} ({{ r.type }})</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="affectQte">Quantite</label>
+        <input id="affectQte" type="number" min="1" [ngModel]="affectQuantite()" (ngModelChange)="affectQuantite.set($event)" />
+      </div>
+    </div>
+    <button type="button" class="btn-primary-sm" style="margin-top: 0.75rem" (click)="affecterATournee()">
+      Affecter a la tournee
+    </button>
+
+    @if (tournees().length > 0) {
+      <ul class="item-list">
+        @for (t of tournees(); track t.id) {
+          @if (t.affectations.length > 0) {
+            <li class="item-card">
+              <strong>{{ t.code }} ({{ t.statut }})</strong>
+              <div class="chips">
+                @for (a of t.affectations; track a.id) {
+                  <span class="chip">
+                    {{ a.ressource.code }} (x{{ a.quantite }})
+                    @if (t.statut === 'PLANIFIEE') {
+                      <button type="button" class="chip-x" (click)="retirerAffectation(t.id, a.id)">×</button>
+                    }
+                  </span>
+                }
+              </div>
+            </li>
+          }
+        }
+      </ul>
+    }
+  </section>
+</main>

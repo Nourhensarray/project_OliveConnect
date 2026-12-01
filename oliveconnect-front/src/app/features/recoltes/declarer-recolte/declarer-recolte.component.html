@@ -1,0 +1,134 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Agriculteur</span>
+    <h1>Declarer une recolte</h1>
+    <p>Planifiez le passage de l'equipe de collecte ou signalez un besoin urgent.</p>
+  </header>
+
+  @if (createdDemande(); as demande) {
+    <section class="alert alert-success" role="status">
+      <strong>Demande enregistree ({{ demande.statut }})</strong>
+      <p>Numero de suivi : <code>{{ demande.numeroSuivi }}</code></p>
+      <p>Verger : {{ demande.verger.nom }} ({{ demande.verger.code }})</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="card form-card" novalidate>
+    <div class="field">
+      <label for="vergerId">Verger concerne *</label>
+      <select id="vergerId" formControlName="vergerId" [attr.aria-busy]="loadingVergers()">
+        <option value="">-- Selectionnez un verger actif --</option>
+        @for (v of vergers(); track v.id) {
+          <option [value]="v.id">{{ v.code }} - {{ v.nom }} ({{ v.superficie }} ha)</option>
+        }
+      </select>
+      @if (form.controls.vergerId.touched && form.controls.vergerId.invalid) {
+        <small class="field-error">Veuillez choisir un verger.</small>
+      }
+    </div>
+
+    <div class="field">
+      <span class="label">Type de recolte *</span>
+      <div class="segmented" role="group" aria-label="Type de recolte">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.active]="form.controls.type.value === 'PLANIFIEE'"
+          (click)="selectType('PLANIFIEE')"
+        >
+          Planifiee
+        </button>
+        <button
+          type="button"
+          class="seg-btn urgent"
+          [class.active]="form.controls.type.value === 'URGENTE'"
+          (click)="selectType('URGENTE')"
+        >
+          Urgente
+        </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="dateSouhaitee">Date souhaitee *</label>
+      <input id="dateSouhaitee" type="date" formControlName="dateSouhaitee" [min]="todayIso" />
+      @if (form.controls.dateSouhaitee.touched && form.controls.dateSouhaitee.invalid) {
+        <small class="field-error">La date souhaitee est obligatoire.</small>
+      }
+    </div>
+
+    <div class="field">
+      <label for="quantiteEstimee">Quantite estimee (kg)</label>
+      <input
+        id="quantiteEstimee"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        step="10"
+        placeholder="Ex : 1500"
+        formControlName="quantiteEstimee"
+      />
+      @if (form.controls.quantiteEstimee.touched && form.controls.quantiteEstimee.invalid) {
+        <small class="field-error">La quantite doit etre positive ou nulle.</small>
+      }
+    </div>
+
+    <div class="field">
+      <label for="photoUrl">Photo du verger (URL)</label>
+      <input
+        id="photoUrl"
+        type="url"
+        placeholder="https://..."
+        formControlName="photoUrl"
+      />
+    </div>
+
+    <div class="field">
+      <label for="remarque">Remarque terrain</label>
+      <textarea
+        id="remarque"
+        rows="3"
+        placeholder="Acces piste, maturite observee, disponibilite..."
+        formControlName="remarque"
+      ></textarea>
+    </div>
+
+    <button type="submit" class="btn-primary" [disabled]="submitting()">
+      @if (submitting()) {
+        Envoi en cours...
+      } @else {
+        Envoyer la declaration
+      }
+    </button>
+  </form>
+
+  @if (mesDemandes().length > 0) {
+    <section class="card list-card">
+      <h2>Mes declarations recentes</h2>
+      <ul class="demande-list">
+        @for (d of mesDemandes(); track d.id) {
+          <li class="demande-item">
+            <div class="row-top">
+              <strong>{{ d.numeroSuivi }}</strong>
+              <span class="pill" [class.urgent]="d.type === 'URGENTE'">{{ d.type }}</span>
+            </div>
+            <p class="meta">{{ d.verger.nom }} ({{ d.verger.code }}) · {{ d.dateSouhaitee }}</p>
+            <div class="row-bottom">
+              <span class="statut">{{ d.statut }}</span>
+              @if (d.quantiteEstimee !== undefined && d.quantiteEstimee !== null) {
+                <span>{{ d.quantiteEstimee }} kg</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</main>
