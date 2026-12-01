@@ -1,0 +1,101 @@
+package tn.isims.oliveconnect.service;
+
+import java.util.List;
+import java.util.Locale;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import tn.isims.oliveconnect.dto.AuthResponse;
+import tn.isims.oliveconnect.dto.ChangePasswordRequest;
+import tn.isims.oliveconnect.dto.LoginRequest;
+import tn.isims.oliveconnect.entity.RoleConfig;
+import tn.isims.oliveconnect.entity.User;
+import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.security.CustomUserDetails;
+import tn.isims.oliveconnect.security.JwtService;
+
+@Service
+public class AuthService {
+
+    private final AuthenticationManager authenticationManager;
+    private final UserRepository userRepository;
+    private final RoleConfigRepository roleConfigRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+
+    public AuthService(
+            AuthenticationManager authenticationManager,
+            UserRepository userRepository,
+            RoleConfigRepository roleConfigRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
+        this.authenticationManager = authenticationManager;
+        this.userRepository = userRepository;
+        this.roleConfigRepository = roleConfigRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+    }
+
+    public AuthResponse login(LoginRequest request) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, request.password())
+            );
+        } catch (DisabledException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Votre compte est désactivé. Contactez un administrateur.");
+        } catch (BadCredentialsException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
+        }
+
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        User user = userDetails.getUser();
+        List<String> droits = userDetails.getDroits();
+
+        String roleLibelle = roleConfigRepository.findById(user.getRole().name())
+                .map(RoleConfig::getLibelle)
+                .orElseGet(() -> user.getRole().getLibelle());
+
+        String token = jwtService.generateToken(user);
+        return new AuthResponse(token, "Bearer", UserMapper.toResponse(user, roleLibelle), droits);
+    }
+
+    public AuthResponse getCurrentUser(CustomUserDetails userDetails) {
+        User user = userDetails.getUser();
+        String roleLibelle = roleConfigRepository.findById(user.getRole().name())
+                .map(RoleConfig::getLibelle)
+                .orElseGet(() -> user.getRole().getLibelle());
+
+        return new AuthResponse(
+                null,
+                "Bearer",
+                UserMapper.toResponse(user, roleLibelle),
+                userDetails.getDroits()
+        );
+    }
+
+    public void changePassword(CustomUserDetails userDetails, ChangePasswordRequest request) {
+        User user = userDetails.getUser();
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Le mot de passe actuel est incorrect");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+}

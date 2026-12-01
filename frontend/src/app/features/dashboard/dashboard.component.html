@@ -1,0 +1,233 @@
+<div class="page-header">
+  <div>
+    <h1>Tableau de bord & Performances (F5)</h1>
+    <p>Indicateurs calculés par agrégation MongoDB et synthèse des droits selon votre rôle.</p>
+  </div>
+  @if (authService.isAdmin()) {
+    <div class="header-actions">
+      <a routerLink="/users" class="btn btn-primary">Gérer les comptes</a>
+      <a routerLink="/roles" class="btn btn-secondary">Gérer les rôles</a>
+    </div>
+  }
+</div>
+
+@if (loading()) {
+  <div class="card state-card">Chargement du tableau de bord...</div>
+} @else if (errorMessage()) {
+  <div class="alert alert-error">{{ errorMessage() }}</div>
+} @else {
+  @if (perfErrorMessage()) {
+    <div class="alert alert-error mb-1">{{ perfErrorMessage() }}</div>
+  }
+  @if (performances(); as p) {
+    <div class="card filter-panel">
+      <div class="filter-title">
+        <strong>Filtre d'agrégation des performances</strong>
+        @if (p.donneesScopedParAgriculteur) {
+          <span class="badge badge-gold">Périmètre : vos vergers autorisés</span>
+        } @else {
+          <span class="badge badge-role">Périmètre : exploitation globale</span>
+        }
+      </div>
+
+      <div class="filter-controls">
+        <div class="form-group">
+          <label for="dateDebut">Du</label>
+          <input
+            id="dateDebut"
+            type="date"
+            [ngModel]="dateDebut()"
+            (ngModelChange)="dateDebut.set($event)"
+          />
+        </div>
+        <div class="form-group">
+          <label for="dateFin">Au</label>
+          <input
+            id="dateFin"
+            type="date"
+            [ngModel]="dateFin()"
+            (ngModelChange)="dateFin.set($event)"
+          />
+        </div>
+        <button type="button" class="btn btn-primary" [disabled]="perfLoading()" (click)="refreshPerformances()">
+          {{ perfLoading() ? 'Agrégation...' : 'Actualiser' }}
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="resetDates()">
+          Réinitialiser
+        </button>
+        @if (authService.isAdmin()) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="recalculating()"
+            (click)="recalculerSnapshot()"
+          >
+            {{ recalculating() ? 'Enregistrement...' : 'Sauvegarder indicateurs' }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (perfMessage()) {
+      <div class="alert alert-success mb-1">{{ perfMessage() }}</div>
+    }
+
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <span class="kpi-label">Rendement moyen</span>
+        <strong class="kpi-value">{{ p.rendementMoyenKgParHa }} kg/ha</strong>
+        <span class="kpi-sub">{{ p.totalQuantiteRecolteeKg }} kg récoltés ({{ p.totalCollectesTerminees }} collectes)</span>
+      </div>
+
+      <div class="card kpi-card">
+        <span class="kpi-label">Délai moyen de collecte</span>
+        <strong class="kpi-value">{{ formatDelai(p.delaiMoyenCollecteHeures) }}</strong>
+        <span class="kpi-sub">{{ p.tauxRespectDelaiGlobalPct }}% réalisées dans les délais</span>
+      </div>
+
+      <div class="card kpi-card">
+        <span class="kpi-label">Taux de remplissage des bennes</span>
+        <strong class="kpi-value">{{ p.tauxRemplissageMoyenPct }}%</strong>
+        <span class="kpi-sub">Sur {{ p.totalReceptionsPressoir }} réception(s) au pressoir</span>
+      </div>
+
+      @if (data(); as d) {
+        <div class="card kpi-card">
+          <span class="kpi-label">Vergers & Droits</span>
+          <strong class="kpi-value">{{ d.totalVergersAccessibles }}</strong>
+          <span class="kpi-sub">{{ d.droits.length }} droit(s) actif(s) · {{ d.roleLibelle }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="perf-grid">
+      <div class="card section-card">
+        <h2>Rendement par verger (agrégation collectes)</h2>
+        @if (p.rendementsParVerger.length === 0) {
+          <div class="empty-inline">Aucune collecte terminée sur cette période.</div>
+        } @else {
+          <div class="bars-list">
+            @for (r of p.rendementsParVerger; track r.vergerId) {
+              <div class="bar-item">
+                <div class="bar-header">
+                  <span><strong>{{ r.vergerCode }}</strong> — {{ r.vergerNom }}</span>
+                  <span class="bar-metric">{{ r.rendementKgParHa }} kg/ha</span>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill olive"
+                    [style.width.%]="barWidthPct(r.rendementKgParHa, maxRendementHa())"
+                  ></div>
+                </div>
+                <div class="bar-meta">
+                  <span>{{ r.quantiteRecolteeKg }} / {{ r.quantiteEstimeeKg }} kg ({{ r.tauxRealisationPct }}%)</span>
+                  <span>{{ r.rendementKgParArbre }} kg/arbre · {{ r.nbCollectes }} collecte(s)</span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="card section-card">
+        <h2>Taux de remplissage des bennes</h2>
+        @if (p.remplissageParBenne.length === 0) {
+          <div class="empty-inline">Aucune réception pressoir enregistrée sur cette période.</div>
+        } @else {
+          <div class="bars-list">
+            @for (b of p.remplissageParBenne; track b.benneId) {
+              <div class="bar-item">
+                <div class="bar-header">
+                  <span><strong>{{ b.benneCode }}</strong> (capacité {{ b.capaciteMaxKg }} kg)</span>
+                  <span class="bar-metric">{{ b.tauxRemplissageMoyenPct }}%</span>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill gold"
+                    [style.width.%]="b.tauxRemplissageMoyenPct"
+                  ></div>
+                </div>
+                <div class="bar-meta">
+                  <span>Poids net cumulé : {{ b.poidsNetTotalKg }} kg</span>
+                  <span>{{ b.nbReceptions }} réception(s)</span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="card section-card mb-1">
+      <h2>Délais de collecte par verger (écart date réelle vs date prévue)</h2>
+      @if (p.delaisParVerger.length === 0) {
+        <div class="empty-inline">Aucune collecte datée disponible sur cette période.</div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Verger</th>
+                <th>Collectes terminées</th>
+                <th>À temps</th>
+                <th>Délai moyen</th>
+                <th>Min / Max</th>
+                <th>Respect des délais</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (dl of p.delaisParVerger; track dl.vergerId) {
+                <tr>
+                  <td><strong>{{ dl.vergerCode }}</strong> — {{ dl.vergerNom }}</td>
+                  <td>{{ dl.nbCollectesTerminees }}</td>
+                  <td>{{ dl.nbCollectesATemps }} / {{ dl.nbCollectesTerminees }}</td>
+                  <td>
+                    <span class="badge" [class.badge-active]="dl.delaiMoyenHeures <= 0" [class.badge-gold]="dl.delaiMoyenHeures > 0">
+                      {{ formatDelai(dl.delaiMoyenHeures) }}
+                    </span>
+                  </td>
+                  <td>{{ formatDelai(dl.delaiMinHeures) }} / {{ formatDelai(dl.delaiMaxHeures) }}</td>
+                  <td><strong>{{ dl.tauxRespectDelaiPct }}%</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (data(); as d) {
+    <div class="content-grid">
+      <div class="card section-card">
+        <h2>Modules autorisés</h2>
+        <div class="pill-list">
+          @for (mod of d.modulesAccessibles; track mod) {
+            <span class="badge badge-role">{{ mod }}</span>
+          }
+        </div>
+
+        <h3>Droits actifs pour votre rôle</h3>
+        <div class="pill-list">
+          @for (droit of d.droits; track droit) {
+            <span class="code-pill">{{ droit }}</span>
+          }
+        </div>
+      </div>
+
+      @if (authService.isAdmin() && roleDistributionEntries().length > 0) {
+        <div class="card section-card">
+          <h2>Répartition des comptes ({{ d.utilisateursActifs }} / {{ d.totalUtilisateurs }} actifs)</h2>
+          <div class="role-bars">
+            @for (item of roleDistributionEntries(); track item.label) {
+              <div class="role-row">
+                <span>{{ item.label }}</span>
+                <strong>{{ item.count }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+}

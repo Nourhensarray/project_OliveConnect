@@ -1,0 +1,72 @@
+<div class="login-wrapper">
+  <div class="login-card card">
+    <div class="brand">
+      <div class="brand-mark">OC</div>
+      <div>
+        <h1>OliveConnect</h1>
+        <p>Plateforme de gestion oléicole</p>
+      </div>
+    </div>
+
+    <h2>Connexion à votre espace</h2>
+    <p class="subtitle">Identifiez-vous avec votre adresse email et votre mot de passe.</p>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error">{{ errorMessage() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
+      <div class="form-group">
+        <label for="email">Adresse email</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          placeholder="exemple@oliveconnect.tn"
+          autocomplete="email"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span class="field-error">Veuillez saisir une adresse email valide.</span>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="password">Mot de passe</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          placeholder="••••••••"
+          autocomplete="current-password"
+        />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="field-error">Le mot de passe est obligatoire.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading()">
+        {{ loading() ? 'Connexion en cours...' : 'Se connecter' }}
+      </button>
+    </form>
+
+    <div class="demo-box">
+      <div class="demo-title">Comptes de démonstration</div>
+      <div class="demo-actions">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          (click)="fillDemo('admin@oliveconnect.tn', 'Admin123!')"
+        >
+          Administrateur
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          (click)="fillDemo('agriculteur@oliveconnect.tn', 'Olive123!')"
+        >
+          Agriculteur
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

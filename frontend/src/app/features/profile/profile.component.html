@@ -1,0 +1,67 @@
+<div class="page-header">
+  <div>
+    <h1>Mon profil</h1>
+    <p>Informations de votre compte, rôle actif et sécurité.</p>
+  </div>
+</div>
+
+@if (authService.currentUser(); as user) {
+  <div class="profile-grid">
+    <div class="card profile-card">
+      <h2>Informations personnelles</h2>
+      <div class="info-list">
+        <div><span>Nom complet :</span> <strong>{{ user.prenom }} {{ user.nom }}</strong></div>
+        <div><span>Email :</span> <strong>{{ user.email }}</strong></div>
+        <div><span>Téléphone :</span> <strong>{{ user.telephone || 'Non renseigné' }}</strong></div>
+        <div>
+          <span>Rôle :</span>
+          <span class="badge badge-role">{{ user.roleLibelle }}</span>
+        </div>
+        <div>
+          <span>Statut :</span>
+          <span class="badge" [class.badge-active]="user.actif" [class.badge-inactive]="!user.actif">
+            {{ user.actif ? 'Actif' : 'Désactivé' }}
+          </span>
+        </div>
+        @if (user.adhesion) {
+          <div><span>N° Adhérent :</span> <strong>{{ user.adhesion.numeroAdherent }}</strong></div>
+          @if (user.adhesion.adresse) {
+            <div><span>Adresse (adhésion) :</span> <strong>{{ user.adhesion.adresse }}</strong></div>
+          }
+        }
+      </div>
+
+      <h3>Droits accordés à votre rôle</h3>
+      <div class="droits-wrap">
+        @for (d of authService.droits(); track d) {
+          <span class="code-pill">{{ d }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="card profile-card">
+      <h2>Changer mon mot de passe</h2>
+
+      @if (successMessage()) {
+        <div class="alert alert-success mb-1">{{ successMessage() }}</div>
+      }
+      @if (errorMessage()) {
+        <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+      }
+
+      <form [formGroup]="passwordForm" (ngSubmit)="onChangePassword()" class="pw-form">
+        <div class="form-group">
+          <label for="currentPassword">Mot de passe actuel</label>
+          <input id="currentPassword" type="password" formControlName="currentPassword" />
+        </div>
+        <div class="form-group">
+          <label for="newPassword">Nouveau mot de passe (min. 8 caractères)</label>
+          <input id="newPassword" type="password" formControlName="newPassword" />
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Mise à jour...' : 'Mettre à jour le mot de passe' }}
+        </button>
+      </form>
+    </div>
+  </div>
+}

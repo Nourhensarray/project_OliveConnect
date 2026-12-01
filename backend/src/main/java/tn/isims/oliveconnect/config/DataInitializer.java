@@ -1,0 +1,275 @@
+package tn.isims.oliveconnect.config;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+import org.bson.types.ObjectId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataAccessException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+
+import tn.isims.oliveconnect.entity.Adhesion;
+import tn.isims.oliveconnect.entity.Collecte;
+import tn.isims.oliveconnect.entity.GeoPoint;
+import tn.isims.oliveconnect.entity.ReceptionPressoir;
+import tn.isims.oliveconnect.entity.RefBenne;
+import tn.isims.oliveconnect.entity.RefPressoir;
+import tn.isims.oliveconnect.entity.RefVerger;
+import tn.isims.oliveconnect.entity.Role;
+import tn.isims.oliveconnect.entity.RoleConfig;
+import tn.isims.oliveconnect.entity.User;
+import tn.isims.oliveconnect.entity.Verger;
+import tn.isims.oliveconnect.entity.VergerStatut;
+import tn.isims.oliveconnect.repository.CollecteRepository;
+import tn.isims.oliveconnect.repository.DroitRepository;
+import tn.isims.oliveconnect.repository.ReceptionPressoirRepository;
+import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.repository.VergerRepository;
+import tn.isims.oliveconnect.service.RoleService;
+
+@Component
+@Profile("!test")
+public class DataInitializer implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+
+    private final DroitRepository droitRepository;
+    private final RoleConfigRepository roleConfigRepository;
+    private final UserRepository userRepository;
+    private final VergerRepository vergerRepository;
+    private final CollecteRepository collecteRepository;
+    private final ReceptionPressoirRepository receptionPressoirRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public DataInitializer(
+            DroitRepository droitRepository,
+            RoleConfigRepository roleConfigRepository,
+            UserRepository userRepository,
+            VergerRepository vergerRepository,
+            CollecteRepository collecteRepository,
+            ReceptionPressoirRepository receptionPressoirRepository,
+            PasswordEncoder passwordEncoder) {
+        this.droitRepository = droitRepository;
+        this.roleConfigRepository = roleConfigRepository;
+        this.userRepository = userRepository;
+        this.vergerRepository = vergerRepository;
+        this.collecteRepository = collecteRepository;
+        this.receptionPressoirRepository = receptionPressoirRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Override
+    public void run(String... args) {
+        try {
+            seedDroits();
+            seedRoles();
+            seedDefaultUsersAndData();
+        } catch (DataAccessException ex) {
+            log.warn("Initialisation MongoDB ignorée (base inaccessible) : {}", ex.getMessage());
+        }
+    }
+
+    private void seedDroits() {
+        if (droitRepository.count() > 0) {
+            return;
+        }
+        droitRepository.saveAll(RoleService.DEFAULT_DROITS);
+    }
+
+    private void seedRoles() {
+        for (Role role : Role.values()) {
+            if (!roleConfigRepository.existsById(role.name())) {
+                roleConfigRepository.save(new RoleConfig(
+                        role.name(),
+                        role.getLibelle(),
+                        role.getDefaultDroits()
+                ));
+            }
+        }
+    }
+
+    private void seedDefaultUsersAndData() {
+        User admin = userRepository.findByEmail("admin@oliveconnect.tn").orElse(null);
+
+        if (userRepository.count() == 0) {
+            admin = new User(
+                    "Ben Salah",
+                    "Amira",
+                    "admin@oliveconnect.tn",
+                    passwordEncoder.encode("Admin123!"),
+                    Role.ADMINISTRATEUR
+            );
+            admin.setTelephone("+216 74 000 001");
+            admin = userRepository.save(admin);
+
+            User agriculteur = new User(
+                    "Trabelsi",
+                    "Karim",
+                    "agriculteur@oliveconnect.tn",
+                    passwordEncoder.encode("Olive123!"),
+                    Role.AGRICULTEUR
+            );
+            agriculteur.setTelephone("+216 22 111 222");
+            agriculteur.setAdhesion(new Adhesion("ADH-2026-001", "Route de Mahdia Km 12, Sfax", Instant.now()));
+            userRepository.save(agriculteur);
+
+            User autreAgriculteur = new User(
+                    "Masmoudi",
+                    "Sami",
+                    "sami.agriculteur@oliveconnect.tn",
+                    passwordEncoder.encode("Olive123!"),
+                    Role.AGRICULTEUR
+            );
+            autreAgriculteur.setTelephone("+216 23 444 555");
+            autreAgriculteur.setAdhesion(new Adhesion("ADH-2026-002", "Chihia, Sfax", Instant.now()));
+            userRepository.save(autreAgriculteur);
+
+            log.info("Comptes initiaux créés dans MongoDB : admin@oliveconnect.tn (Admin123!) et agriculteur@oliveconnect.tn (Olive123!)");
+        }
+
+        List<User> farmers = userRepository.findByRole(Role.AGRICULTEUR);
+        if (vergerRepository.count() == 0 && !farmers.isEmpty()) {
+            User farmer1 = userRepository.findByEmail("agriculteur@oliveconnect.tn")
+                    .orElse(farmers.get(0));
+            User farmer2 = userRepository.findByEmail("sami.agriculteur@oliveconnect.tn")
+                    .orElse(farmers.size() > 1 ? farmers.get(1) : farmer1);
+
+            Instant now = Instant.now();
+            vergerRepository.saveAll(List.of(
+                    new Verger(
+                            "VRG-SFX-01",
+                            "Domaine El Olives Nord",
+                            true,
+                            farmer1.getId(),
+                            "Sfax - Route de Mahdia",
+                            14.5,
+                            420,
+                            "Chemlali",
+                            new VergerStatut("MATURE", "INITIAL", "2026-2027", now),
+                            new GeoPoint(10.805, 34.812),
+                            List.of()
+                    ),
+                    new Verger(
+                            "VRG-SFX-02",
+                            "Oliveraie Les Oliviers d'Or",
+                            true,
+                            farmer1.getId(),
+                            "Sfax - Agareb",
+                            8.2,
+                            240,
+                            "Chemlali",
+                            new VergerStatut("EN_RECOLTE", "INITIAL", "2026-2027", now),
+                            new GeoPoint(10.461, 34.742),
+                            List.of()
+                    ),
+                    new Verger(
+                            "VRG-SFX-03",
+                            "Parcelle Chihia Sud",
+                            true,
+                            farmer2.getId(),
+                            "Sfax - Chihia",
+                            11.0,
+                            310,
+                            "Chetoui",
+                            new VergerStatut("NON_MUR", "INITIAL", "2026-2027", now),
+                            new GeoPoint(10.715, 34.775),
+                            List.of()
+                    )
+            ));
+        } else {
+            // Normalise d'éventuels anciens documents vergers (agriculteurId String -> ObjectId)
+            List<Verger> existingVergers = vergerRepository.findAll();
+            boolean changed = false;
+            for (Verger v : existingVergers) {
+                if (v.getStatut() == null) {
+                    v.setStatut(new VergerStatut("NON_MUR", "INITIAL", "2026-2027", Instant.now()));
+                    changed = true;
+                }
+                if (v.getLocalisation() == null) {
+                    v.setLocalisation(new GeoPoint(10.76, 34.74));
+                    changed = true;
+                }
+            }
+            if (changed) {
+                vergerRepository.saveAll(existingVergers);
+            }
+        }
+
+        String actorId = admin != null ? admin.getId() : new ObjectId().toHexString();
+        seedSampleCollectesAndReceptions(actorId, vergerRepository.findAll());
+    }
+
+    private void seedSampleCollectesAndReceptions(String adminId, List<Verger> vergers) {
+        if (collecteRepository.count() == 0 && !vergers.isEmpty()) {
+            Instant base = Instant.now().minus(15, ChronoUnit.DAYS);
+            Verger v1 = vergers.get(0);
+            Verger v2 = vergers.size() > 1 ? vergers.get(1) : v1;
+            Verger v3 = vergers.size() > 2 ? vergers.get(2) : v1;
+
+            String tournee1 = new ObjectId().toHexString();
+            String tournee2 = new ObjectId().toHexString();
+
+            collecteRepository.saveAll(List.of(
+                    buildCollecte(v1, base, base.plus(2, ChronoUnit.HOURS), false, 8500, 8900, tournee1),
+                    buildCollecte(v1, base.plus(4, ChronoUnit.DAYS), base.plus(4, ChronoUnit.DAYS).minus(1, ChronoUnit.HOURS), false, 7200, 7450, tournee1),
+                    buildCollecte(v2, base.plus(2, ChronoUnit.DAYS), base.plus(2, ChronoUnit.DAYS).plus(5, ChronoUnit.HOURS), true, 5400, 5100, tournee2),
+                    buildCollecte(v2, base.plus(6, ChronoUnit.DAYS), base.plus(6, ChronoUnit.DAYS).plus(1, ChronoUnit.HOURS), false, 4800, 5050, tournee2),
+                    buildCollecte(v3, base.plus(3, ChronoUnit.DAYS), base.plus(3, ChronoUnit.DAYS).minus(2, ChronoUnit.HOURS), false, 6900, 7100, tournee1)
+            ));
+
+            if (receptionPressoirRepository.count() == 0) {
+                RefBenne benne1 = new RefBenne(new ObjectId().toHexString(), "BNE-01", 6000);
+                RefBenne benne2 = new RefBenne(new ObjectId().toHexString(), "BNE-02", 8000);
+                RefPressoir pressoir = new RefPressoir(new ObjectId().toHexString(), "PRS-SFX-01", "Pressoir El Baraka");
+
+                receptionPressoirRepository.saveAll(List.of(
+                        buildReception(base.plus(1, ChronoUnit.DAYS), 5400, 5500, "EXTRA", 0.90, tournee1, benne1, pressoir, adminId),
+                        buildReception(base.plus(4, ChronoUnit.DAYS), 5100, 5200, "BONNE", 0.85, tournee1, benne1, pressoir, adminId),
+                        buildReception(base.plus(2, ChronoUnit.DAYS), 6400, 6500, "EXTRA", 0.80, tournee2, benne2, pressoir, adminId),
+                        buildReception(base.plus(6, ChronoUnit.DAYS), 7200, 7300, "BONNE", 0.90, tournee2, benne2, pressoir, adminId)
+                ));
+            }
+        }
+    }
+
+    private Collecte buildCollecte(
+            Verger v, Instant datePrevue, Instant dateReelle,
+            boolean urgente, double estimee, double recoltee, String tourneeId) {
+        Collecte c = new Collecte();
+        c.setDatePrevue(datePrevue);
+        c.setDateReelle(dateReelle);
+        c.setUrgente(urgente);
+        c.setQuantiteEstimee(estimee);
+        c.setQuantiteRecoltee(recoltee);
+        c.setStatut("TERMINEE");
+        c.setAgriculteurId(v.getAgriculteurId());
+        c.setVerger(new RefVerger(v.getId(), v.getCode(), v.getNom()));
+        c.setDemandeId(new ObjectId().toHexString());
+        c.setTourneeId(tourneeId);
+        return c;
+    }
+
+    private ReceptionPressoir buildReception(
+            Instant dateReception, double poidsNet, double chargee,
+            String qualite, double tauxRemplissage, String tourneeId,
+            RefBenne benne, RefPressoir pressoir, String enregistreParId) {
+        ReceptionPressoir r = new ReceptionPressoir();
+        r.setDateReception(dateReception);
+        r.setPoidsNet(poidsNet);
+        r.setQuantiteChargee(chargee);
+        r.setQualite(qualite);
+        r.setTauxRemplissage(tauxRemplissage);
+        r.setConfirmee(true);
+        r.setTourneeId(tourneeId);
+        r.setBenne(benne);
+        r.setPressoir(pressoir);
+        r.setEnregistreParId(enregistreParId);
+        return r;
+    }
+}

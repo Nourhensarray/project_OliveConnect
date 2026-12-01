@@ -1,0 +1,251 @@
+<div class="page-header">
+  <div>
+    <h1>Gestion des comptes utilisateurs</h1>
+    <p>Créer, modifier, attribuer un rôle et activer ou désactiver les comptes OliveConnect.</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+    + Nouvel utilisateur
+  </button>
+</div>
+
+@if (successMessage()) {
+  <div class="alert alert-success mb-1">{{ successMessage() }}</div>
+}
+@if (errorMessage() && !showUserModal() && !showResetModal()) {
+  <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+}
+
+<div class="card filter-bar">
+  <div class="form-group search-group">
+    <label for="search">Recherche</label>
+    <input
+      id="search"
+      type="text"
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+      (keyup.enter)="loadUsers()"
+      placeholder="Nom, prénom ou email..."
+    />
+  </div>
+
+  <div class="form-group">
+    <label for="roleFilter">Rôle</label>
+    <select
+      id="roleFilter"
+      [ngModel]="roleFilter()"
+      (ngModelChange)="roleFilter.set($event); loadUsers()"
+    >
+      <option value="">Tous les rôles</option>
+      @for (r of allRoles; track r.value) {
+        <option [value]="r.value">{{ r.label }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label for="statusFilter">Statut</label>
+    <select
+      id="statusFilter"
+      [ngModel]="statusFilter()"
+      (ngModelChange)="statusFilter.set($event); loadUsers()"
+    >
+      <option value="">Tous</option>
+      <option value="true">Actifs</option>
+      <option value="false">Désactivés</option>
+    </select>
+  </div>
+
+  <button type="button" class="btn btn-secondary filter-btn" (click)="loadUsers()">
+    Filtrer
+  </button>
+</div>
+
+<div class="card table-card">
+  @if (loading()) {
+    <div class="empty-state">Chargement des utilisateurs...</div>
+  } @else if (users().length === 0) {
+    <div class="empty-state">Aucun utilisateur ne correspond aux critères.</div>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Utilisateur</th>
+            <th>Email / Téléphone</th>
+            <th>Rôle</th>
+            <th>Statut</th>
+            <th>Adhésion</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of users(); track u.id) {
+            <tr>
+              <td>
+                <div class="cell-title">{{ u.prenom }} {{ u.nom }}</div>
+              </td>
+              <td>
+                <div>{{ u.email }}</div>
+                @if (u.telephone) {
+                  <div class="cell-sub">{{ u.telephone }}</div>
+                }
+              </td>
+              <td>
+                <select
+                  class="inline-role-select"
+                  [ngModel]="u.role"
+                  [disabled]="isSelf(u)"
+                  (ngModelChange)="onRoleQuickChange(u, $event)"
+                  [attr.aria-label]="'Rôle de ' + u.prenom + ' ' + u.nom"
+                >
+                  @for (r of allRoles; track r.value) {
+                    <option [value]="r.value">{{ r.label }}</option>
+                  }
+                </select>
+              </td>
+              <td>
+                <span class="badge" [class.badge-active]="u.actif" [class.badge-inactive]="!u.actif">
+                  {{ u.actif ? 'Actif' : 'Désactivé' }}
+                </span>
+              </td>
+              <td>
+                @if (u.adhesion) {
+                  <span class="cell-mono">{{ u.adhesion.numeroAdherent }}</span>
+                } @else {
+                  <span class="cell-sub">—</span>
+                }
+              </td>
+              <td>
+                <div class="actions-row">
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openEditModal(u)">
+                    Modifier
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openResetModal(u)">
+                    Mot de passe
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-danger]="u.actif"
+                    [class.btn-success]="!u.actif"
+                    [disabled]="isSelf(u)"
+                    (click)="toggleStatus(u)"
+                  >
+                    {{ u.actif ? 'Désactiver' : 'Réactiver' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (showUserModal()) {
+  <div class="modal-backdrop" (click)="closeUserModal()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ editingUser() ? 'Modifier le compte' : 'Créer un compte utilisateur' }}</h2>
+        <button type="button" class="close-btn" (click)="closeUserModal()">×</button>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+      }
+
+      <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="modal-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prenom">Prénom *</label>
+            <input id="prenom" type="text" formControlName="prenom" />
+          </div>
+          <div class="form-group">
+            <label for="nom">Nom *</label>
+            <input id="nom" type="text" formControlName="nom" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="email">Email *</label>
+            <input id="email" type="email" formControlName="email" />
+          </div>
+          <div class="form-group">
+            <label for="telephone">Téléphone</label>
+            <input id="telephone" type="text" formControlName="telephone" placeholder="+216 ..." />
+          </div>
+        </div>
+
+        @if (!editingUser()) {
+          <div class="form-group">
+            <label for="password">Mot de passe initial * (min. 8 caractères)</label>
+            <input id="password" type="password" formControlName="password" />
+          </div>
+        }
+
+        <div class="form-group">
+          <label for="role">Rôle *</label>
+          <select id="role" formControlName="role">
+            @for (r of allRoles; track r.value) {
+              <option [value]="r.value">{{ r.label }}</option>
+            }
+          </select>
+        </div>
+
+        @if (isAgriculteurSelected()) {
+          <div class="adhesion-panel">
+            <div class="adhesion-title">Informations d'adhésion (Agriculteur)</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="numeroAdherent">N° Adhérent (auto si vide)</label>
+                <input id="numeroAdherent" type="text" formControlName="numeroAdherent" placeholder="ADH-2026-..." />
+              </div>
+              <div class="form-group">
+                <label for="adresse">Adresse du verger</label>
+                <input id="adresse" type="text" formControlName="adresse" placeholder="Sfax, ..." />
+              </div>
+            </div>
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeUserModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Enregistrement...' : (editingUser() ? 'Enregistrer' : 'Créer le compte') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (showResetModal() && resetTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeResetModal()">
+    <div class="modal modal-sm card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Réinitialiser le mot de passe</h2>
+        <button type="button" class="close-btn" (click)="closeResetModal()">×</button>
+      </div>
+      <p class="modal-sub">Compte : <strong>{{ target.prenom }} {{ target.nom }}</strong> ({{ target.email }})</p>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+      }
+
+      <form [formGroup]="resetForm" (ngSubmit)="submitResetPassword()" class="modal-form">
+        <div class="form-group">
+          <label for="newPassword">Nouveau mot de passe (min. 8 caractères)</label>
+          <input id="newPassword" type="password" formControlName="newPassword" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeResetModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Mise à jour...' : 'Valider' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

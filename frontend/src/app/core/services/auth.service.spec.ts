@@ -1,0 +1,67 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+
+import { AuthService } from './auth.service';
+import { AuthResponse } from '../models/auth.models';
+
+describe('AuthService', () => {
+  let service: AuthService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    });
+    service = TestBed.inject(AuthService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    localStorage.clear();
+  });
+
+  it('stores token, user and droits on login and checks role/droits helpers', () => {
+    const mockResponse: AuthResponse = {
+      token: 'jwt-token-123',
+      type: 'Bearer',
+      user: {
+        id: 'u1',
+        nom: 'Trabelsi',
+        prenom: 'Karim',
+        email: 'karim@oliveconnect.tn',
+        role: 'AGRICULTEUR',
+        roleLibelle: 'Agriculteur',
+        actif: true,
+      },
+      droits: ['CONSULTER_SES_VERGERS', 'CONSULTER_TABLEAU_BORD'],
+    };
+
+    service.login({ email: 'karim@oliveconnect.tn', password: 'Olive123!' }).subscribe();
+
+    const req = httpMock.expectOne('/api/auth/login');
+    expect(req.request.method).toBe('POST');
+    req.flush(mockResponse);
+
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.isAdmin()).toBe(false);
+    expect(service.hasRole(['AGRICULTEUR'])).toBe(true);
+    expect(service.hasDroit('CONSULTER_TABLEAU_BORD')).toBe(true);
+    expect(service.hasDroit('CREER_COMPTE')).toBe(false);
+    expect(service.getDefaultRoute()).toBe('/dashboard');
+  });
+
+  it('clears session on logout', () => {
+    localStorage.setItem('oliveconnect_token', 'abc');
+    service.logout(false);
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.getToken()).toBeNull();
+  });
+});
