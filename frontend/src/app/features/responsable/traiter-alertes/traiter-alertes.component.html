@@ -1,0 +1,88 @@
+<main class="page-shell">
+  <header class="hero">
+    <span class="badge">Espace Responsable Collecte</span>
+    <h1>Traitement des alertes</h1>
+    <p>Prenez en charge les alertes terrain, generez une collecte urgente ou cloturez-les.</p>
+  </header>
+
+  @if (successMessage(); as success) {
+    <section class="alert alert-success" role="status">
+      <strong>Succes</strong>
+      <p>{{ success }}</p>
+    </section>
+  }
+
+  @if (errorMessage(); as error) {
+    <section class="alert alert-error" role="alert">
+      <strong>Attention</strong>
+      <p>{{ error }}</p>
+    </section>
+  }
+
+  <section class="card">
+    <div class="list-header">
+      <h2>Alertes ({{ filteredAlertes().length }})</h2>
+      <div class="filter-pills">
+        <button type="button" class="filter-btn" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">Toutes</button>
+        <button type="button" class="filter-btn" [class.active]="filter() === 'NOUVELLE'" (click)="filter.set('NOUVELLE')">Nouvelles</button>
+        <button type="button" class="filter-btn" [class.active]="filter() === 'EN_TRAITEMENT'" (click)="filter.set('EN_TRAITEMENT')">En traitement</button>
+        <button type="button" class="filter-btn" [class.active]="filter() === 'TRAITEE'" (click)="filter.set('TRAITEE')">Traitees</button>
+        <button type="button" class="filter-btn" [class.active]="filter() === 'CLOTUREE'" (click)="filter.set('CLOTUREE')">Cloturees</button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Chargement...</p>
+    } @else if (filteredAlertes().length === 0) {
+      <p class="muted">Aucune alerte dans cette categorie.</p>
+    } @else {
+      <ul class="item-list">
+        @for (a of filteredAlertes(); track a.id) {
+          <li class="item-card" [class.urgent-card]="a.urgente">
+            <div class="row-top">
+              <div>
+                <strong>{{ a.type }}</strong> — {{ a.verger.code }} ({{ a.verger.nom }})
+              </div>
+              <div class="badges">
+                @if (a.urgente) {
+                  <span class="pill urgent">URGENTE</span>
+                }
+                <span class="pill">{{ a.statut }}</span>
+              </div>
+            </div>
+            @if (a.description) {
+              <p class="desc">{{ a.description }}</p>
+            }
+            <div class="meta-row">
+              <span>Signalee le {{ a.dateSignalement | date: 'dd/MM/yyyy HH:mm' }}</span>
+              @if (a.position) {
+                <span>GPS : {{ a.position.latitude }}, {{ a.position.longitude }}</span>
+              }
+              @if (a.photoUrl) {
+                <a class="photo-link" [href]="a.photoUrl" target="_blank" rel="noopener">Voir photo</a>
+              }
+            </div>
+
+            @if (a.statut !== 'CLOTUREE') {
+              <div class="btn-group">
+                @if (a.statut === 'NOUVELLE') {
+                  <button type="button" class="btn-secondary-sm" (click)="prendreEnCharge(a)">
+                    Prendre en charge
+                  </button>
+                }
+                @if (a.statut !== 'TRAITEE') {
+                  <button type="button" class="btn-urgent-sm" (click)="genererCollecteUrgente(a)">
+                    Generer collecte urgente
+                  </button>
+                }
+                <button type="button" class="btn-primary-sm" (click)="cloturer(a)">
+                  Cloturer
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

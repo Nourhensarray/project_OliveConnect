@@ -1,0 +1,51 @@
+<main class="carte-shell">
+  <header class="hero">
+    <span class="badge">Cartographie</span>
+    <h1>Carte detaillee des vergers &amp; alertes</h1>
+    <p>Visualisez la localisation, la maturite des vergers et les alertes actives sur le terrain.</p>
+  </header>
+
+  @if (errorMessage(); as error) {
+    <section class="alert-error">{{ error }}</section>
+  }
+
+  <div class="legend">
+    <span class="leg"><i class="dot non-mur"></i> Non mur</span>
+    <span class="leg"><i class="dot mature"></i> Mature</span>
+    <span class="leg"><i class="dot en-recolte"></i> En recolte</span>
+    <span class="leg"><i class="dot recolte"></i> Recolte</span>
+    <span class="leg"><i class="dot alerte"></i> Alerte active</span>
+  </div>
+
+  <div class="carte-grid">
+    <div class="map-card">
+      <div #mapContainer class="map-box"></div>
+    </div>
+
+    <aside class="side-card">
+      <h2>Vergers ({{ vergers().length }})</h2>
+      <ul class="verger-list">
+        @for (v of vergers(); track v.id) {
+          <li
+            class="verger-row"
+            [class.selected]="selectedVerger()?.id === v.id"
+            (click)="focusVerger(v)"
+          >
+            <div class="row-top">
+              <strong>{{ v.code }}</strong>
+              <span class="pill">{{ v.statut?.valeur || 'NON_MUR' }}</span>
+            </div>
+            <div class="sub">{{ v.nom }} · {{ v.superficie }} ha · {{ v.nbArbres }} arbres</div>
+            @if (v.parcelles.length > 0) {
+              <div class="chips">
+                @for (p of v.parcelles; track p.code) {
+                  <span class="chip">{{ p.code }} ({{ p.variete.nom }})</span>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </aside>
+  </div>
+</main>

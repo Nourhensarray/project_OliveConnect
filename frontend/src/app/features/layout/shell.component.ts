@@ -1,7 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
+import { NotificationResponse } from '../../core/models/notification.model';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 interface NavItem {
   label: string;
@@ -16,8 +18,15 @@ interface NavItem {
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
-export class ShellComponent {
+export class ShellComponent implements OnInit {
   readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+
+  readonly notifications = signal<NotificationResponse[]>([]);
+  readonly showNotifications = signal(false);
+  readonly unreadCount = computed(
+    () => this.notifications().filter((n) => !n.lue).length,
+  );
 
   readonly navItems = computed<NavItem[]>(() => {
     this.authService.droits();
@@ -26,15 +35,57 @@ export class ShellComponent {
       {
         label: 'Tableau de bord',
         route: '/dashboard',
-        visible: this.authService.hasDroit('CONSULTER_TABLEAU_BORD'),
+        visible: this.authService.hasRole(['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE']),
       },
       {
-        label: 'Vergers',
+        label: 'Mes vergers',
         route: '/vergers',
-        visible: this.authService.hasAnyDroit([
-          'CONSULTER_TOUS_VERGERS',
-          'CONSULTER_SES_VERGERS',
-        ]),
+        visible: this.authService.hasRole(['AGRICULTEUR']),
+      },
+      {
+        label: 'Déclarer une récolte',
+        route: '/recoltes/declarer',
+        visible: this.authService.hasRole(['AGRICULTEUR']),
+      },
+      {
+        label: 'Mes collectes',
+        route: '/recoltes/mes-collectes',
+        visible: this.authService.hasRole(['AGRICULTEUR']),
+      },
+      {
+        label: 'Alertes',
+        route: '/alertes',
+        visible: this.authService.hasRole(['AGRICULTEUR']),
+      },
+      {
+        label: 'Carte détaillée',
+        route: '/carte',
+        visible: this.authService.hasRole(['AGRICULTEUR', 'RESPONSABLE_COLLECTE']),
+      },
+      {
+        label: 'Demandes de récolte',
+        route: '/responsable/demandes',
+        visible: this.authService.hasRole(['RESPONSABLE_COLLECTE']),
+      },
+      {
+        label: 'Alertes terrain',
+        route: '/responsable/alertes',
+        visible: this.authService.hasRole(['RESPONSABLE_COLLECTE']),
+      },
+      {
+        label: 'Planifier tournées',
+        route: '/responsable/tournees',
+        visible: this.authService.hasRole(['RESPONSABLE_COLLECTE']),
+      },
+      {
+        label: 'Mes tournées',
+        route: '/chef/tournees',
+        visible: this.authService.hasRole(['CHEF_EQUIPE']),
+      },
+      {
+        label: 'Ressources & Calendrier',
+        route: '/logistique/ressources',
+        visible: this.authService.hasRole(['RESPONSABLE_LOGISTIQUE']),
       },
       {
         label: 'Gestion des comptes',
@@ -53,6 +104,35 @@ export class ShellComponent {
       },
     ].filter((item) => item.visible);
   });
+
+  ngOnInit(): void {
+    this.chargerNotifications();
+  }
+
+  chargerNotifications(): void {
+    this.notificationService.mesNotifications().subscribe({
+      next: (list) => this.notifications.set(list),
+      error: () => this.notifications.set([]),
+    });
+  }
+
+  toggleNotifications(): void {
+    this.showNotifications.update((v) => !v);
+    if (this.showNotifications()) {
+      this.chargerNotifications();
+    }
+  }
+
+  marquerLue(id: string): void {
+    this.notificationService.marquerCommeLue(id).subscribe({
+      next: (updated) => {
+        this.notifications.update((list) =>
+          list.map((n) => (n.id === updated.id ? updated : n)),
+        );
+      },
+      error: () => {},
+    });
+  }
 
   logout(): void {
     this.authService.logout(true);

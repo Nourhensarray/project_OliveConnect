@@ -17,7 +17,7 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         canActivate: [roleGuard],
-        data: { droits: ['CONSULTER_TABLEAU_BORD'] },
+        data: { roles: ['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE'] },
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then(
             (m) => m.DashboardComponent,
@@ -26,10 +26,91 @@ export const routes: Routes = [
       {
         path: 'vergers',
         canActivate: [roleGuard],
-        data: { droits: ['CONSULTER_TOUS_VERGERS', 'CONSULTER_SES_VERGERS'] },
+        data: { roles: ['AGRICULTEUR'] },
         loadComponent: () =>
-          import('./features/vergers/vergers.component').then(
-            (m) => m.VergersComponent,
+          import('./features/vergers/gestion-vergers/gestion-vergers.component').then(
+            (m) => m.GestionVergersComponent,
+          ),
+      },
+      {
+        path: 'recoltes/declarer',
+        canActivate: [roleGuard],
+        data: { roles: ['AGRICULTEUR'] },
+        loadComponent: () =>
+          import('./features/recoltes/declarer-recolte/declarer-recolte.component').then(
+            (m) => m.DeclarerRecolteComponent,
+          ),
+      },
+      {
+        path: 'recoltes/mes-collectes',
+        canActivate: [roleGuard],
+        data: { roles: ['AGRICULTEUR'] },
+        loadComponent: () =>
+          import('./features/recoltes/mes-collectes/mes-collectes.component').then(
+            (m) => m.MesCollectesComponent,
+          ),
+      },
+      {
+        path: 'alertes',
+        canActivate: [roleGuard],
+        data: { roles: ['AGRICULTEUR'] },
+        loadComponent: () =>
+          import('./features/alertes/mes-alertes/mes-alertes.component').then(
+            (m) => m.MesAlertesComponent,
+          ),
+      },
+      {
+        path: 'carte',
+        canActivate: [roleGuard],
+        data: { roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE'] },
+        loadComponent: () =>
+          import('./features/carte/carte-vergers.component').then(
+            (m) => m.CarteVergersComponent,
+          ),
+      },
+      {
+        path: 'responsable/demandes',
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE_COLLECTE'] },
+        loadComponent: () =>
+          import('./features/responsable/demandes-collecte/demandes-collecte.component').then(
+            (m) => m.DemandesCollecteComponent,
+          ),
+      },
+      {
+        path: 'responsable/alertes',
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE_COLLECTE'] },
+        loadComponent: () =>
+          import('./features/responsable/traiter-alertes/traiter-alertes.component').then(
+            (m) => m.TraiterAlertesComponent,
+          ),
+      },
+      {
+        path: 'responsable/tournees',
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE_COLLECTE'] },
+        loadComponent: () =>
+          import('./features/responsable/planifier-tournee/planifier-tournee.component').then(
+            (m) => m.PlanifierTourneeComponent,
+          ),
+      },
+      {
+        path: 'chef/tournees',
+        canActivate: [roleGuard],
+        data: { roles: ['CHEF_EQUIPE'] },
+        loadComponent: () =>
+          import('./features/chef/mes-tournees/mes-tournees.component').then(
+            (m) => m.MesTourneesComponent,
+          ),
+      },
+      {
+        path: 'logistique/ressources',
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE_LOGISTIQUE'] },
+        loadComponent: () =>
+          import('./features/logistique/gestion-ressources/gestion-ressources.component').then(
+            (m) => m.GestionRessourcesComponent,
           ),
       },
       {

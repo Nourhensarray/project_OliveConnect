@@ -59,7 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/users/**", "/api/roles/**", "/api/droits/**")
                     .hasRole("ADMINISTRATEUR")
                 .requestMatchers("/api/dashboard/**", "/api/performances/**")
-                    .hasAuthority("CONSULTER_TABLEAU_BORD")
+                    .hasAnyRole("ADMINISTRATEUR", "RESPONSABLE_COLLECTE")
                 .requestMatchers("/api/vergers/**")
                     .hasAnyAuthority("CONSULTER_TOUS_VERGERS", "CONSULTER_SES_VERGERS")
                 .anyRequest().authenticated()

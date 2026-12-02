@@ -1,0 +1,257 @@
+package tn.isims.oliveconnect.service;
+
+import lombok.RequiredArgsConstructor;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.stereotype.Service;
+import tn.isims.oliveconnect.dto.AlerteCreateRequest;
+import tn.isims.oliveconnect.dto.AlerteResponse;
+import tn.isims.oliveconnect.dto.CollecteResponse;
+import tn.isims.oliveconnect.dto.LocalisationDto;
+import tn.isims.oliveconnect.dto.RefVergerDto;
+import tn.isims.oliveconnect.entity.Alerte;
+import tn.isims.oliveconnect.entity.Collecte;
+import tn.isims.oliveconnect.entity.RefVerger;
+import tn.isims.oliveconnect.entity.Role;
+import tn.isims.oliveconnect.entity.StatutAlerte;
+import tn.isims.oliveconnect.entity.StatutCollecte;
+import tn.isims.oliveconnect.entity.TypeNotification;
+import tn.isims.oliveconnect.entity.Verger;
+import tn.isims.oliveconnect.exception.BusinessValidationException;
+import tn.isims.oliveconnect.exception.ConflictException;
+import tn.isims.oliveconnect.exception.ForbiddenOperationException;
+import tn.isims.oliveconnect.exception.ResourceNotFoundException;
+import tn.isims.oliveconnect.repository.AlerteRepository;
+import tn.isims.oliveconnect.repository.CollecteRepository;
+import tn.isims.oliveconnect.repository.VergerRepository;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class AlerteService {
+
+    private final AlerteRepository alerteRepository;
+    private final VergerRepository vergerRepository;
+    private final CollecteRepository collecteRepository;
+    private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
+
+    public AlerteResponse signalerAlerte(AlerteCreateRequest request) {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+
+        if (!ObjectId.isValid(request.vergerId())) {
+            throw new BusinessValidationException("Identifiant de verger invalide");
+        }
+        Verger verger = vergerRepository.findById(new ObjectId(request.vergerId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Verger introuvable"));
+        if (!agriculteurId.equals(verger.getAgriculteurId())) {
+            throw new ForbiddenOperationException("Ce verger ne vous appartient pas");
+        }
+        if (!Boolean.TRUE.equals(verger.getActif())) {
+            throw new BusinessValidationException("Ce verger est inactif");
+        }
+
+        GeoJsonPoint position = request.position() != null
+                ? new GeoJsonPoint(request.position().longitude(), request.position().latitude())
+                : verger.getLocalisation();
+        if (position == null) {
+            throw new BusinessValidationException("La position GPS est obligatoire");
+        }
+
+        Instant now = Instant.now();
+        Alerte alerte = Alerte.builder()
+                .type(request.type())
+                .description(normalizeBlank(request.description()))
+                .position(position)
+                .photoUrl(normalizeBlank(request.photoUrl()))
+                .urgente(Boolean.TRUE.equals(request.urgente()))
+                .statut(StatutAlerte.NOUVELLE)
+                .dateSignalement(now)
+                .agriculteurId(agriculteurId)
+                .verger(RefVerger.builder()
+                        .id(verger.getId())
+                        .code(verger.getCode())
+                        .nom(verger.getNom())
+                        .build())
+                .build();
+
+        Alerte saved = alerteRepository.save(alerte);
+
+        notificationService.notifierRole(
+                Role.RESPONSABLE_COLLECTE,
+                TypeNotification.ALERTE,
+                String.format("Nouvelle alerte (%s) signalee sur le verger %s (%s).",
+                        saved.getType().name(), verger.getNom(), verger.getCode()),
+                "alertes",
+                saved.getId()
+        );
+
+        return toResponse(saved);
+    }
+
+    public List<AlerteResponse> listerMesAlertes() {
+        ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+        return alerteRepository.findByAgriculteurIdOrderByDateSignalementDesc(agriculteurId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public List<AlerteResponse> listerAlertes(StatutAlerte statut) {
+        currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+        List<Alerte> list = statut != null
+                ? alerteRepository.findByStatutOrderByUrgenteDescDateSignalementDesc(statut)
+                : alerteRepository.findAllByOrderByUrgenteDescDateSignalementDesc();
+        return list.stream().map(this::toResponse).toList();
+    }
+
+    public AlerteResponse prendreEnCharge(String id) {
+        ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+        Alerte alerte = findById(id);
+
+        if (alerte.getStatut() != StatutAlerte.NOUVELLE) {
+            throw new ConflictException("Seule une alerte NOUVELLE peut etre prise en charge");
+        }
+        alerte.setStatut(StatutAlerte.EN_TRAITEMENT);
+        alerte.setDatePriseEnCharge(Instant.now());
+        alerte.setTraiteParId(rcId);
+
+        Alerte saved = alerteRepository.save(alerte);
+        notificationService.notifier(
+                saved.getAgriculteurId(),
+                TypeNotification.ALERTE,
+                "Votre alerte " + saved.getType() + " est prise en charge.",
+                "alertes",
+                saved.getId()
+        );
+        return toResponse(saved);
+    }
+
+    public CollecteResponse genererCollecteUrgente(String id) {
+        ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+        Alerte alerte = findById(id);
+
+        if (alerte.getStatut() == StatutAlerte.CLOTUREE) {
+            throw new ConflictException("Impossible de generer une collecte sur une alerte cloturee");
+        }
+        if (collecteRepository.existsByAlerteId(alerte.getId())) {
+            throw new ConflictException("Une collecte urgente a deja ete generee pour cette alerte");
+        }
+
+        Instant now = Instant.now();
+        Collecte collecte = Collecte.builder()
+                .datePrevue(now)
+                .urgente(true)
+                .statut(StatutCollecte.A_PLANIFIER)
+                .agriculteurId(alerte.getAgriculteurId())
+                .verger(alerte.getVerger())
+                .alerteId(alerte.getId())
+                .build();
+        Collecte savedCollecte = collecteRepository.save(collecte);
+
+        if (alerte.getDatePriseEnCharge() == null) {
+            alerte.setDatePriseEnCharge(now);
+        }
+        alerte.setUrgente(true);
+        alerte.setStatut(StatutAlerte.TRAITEE);
+        alerte.setDateTraitement(now);
+        alerte.setTraiteParId(rcId);
+        alerteRepository.save(alerte);
+
+        notificationService.notifier(
+                alerte.getAgriculteurId(),
+                TypeNotification.ALERTE,
+                "Une collecte urgente a ete creee suite a votre alerte " + alerte.getType() + ".",
+                "collectes",
+                savedCollecte.getId()
+        );
+
+        return new CollecteResponse(
+                savedCollecte.getId().toHexString(),
+                savedCollecte.getDatePrevue().atZone(ZoneOffset.UTC).toLocalDate(),
+                null,
+                null,
+                savedCollecte.getUrgente(),
+                null,
+                null,
+                savedCollecte.getStatut(),
+                savedCollecte.getAgriculteurId().toHexString(),
+                savedCollecte.getVerger() == null ? null : new RefVergerDto(
+                        savedCollecte.getVerger().getId().toHexString(),
+                        savedCollecte.getVerger().getCode(),
+                        savedCollecte.getVerger().getNom()
+                ),
+                null,
+                savedCollecte.getAlerteId().toHexString(),
+                null,
+                List.of()
+        );
+    }
+
+    public AlerteResponse cloturer(String id) {
+        ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+        Alerte alerte = findById(id);
+
+        if (alerte.getStatut() == StatutAlerte.CLOTUREE) {
+            throw new ConflictException("Cette alerte est deja cloturee");
+        }
+        Instant now = Instant.now();
+        if (alerte.getDatePriseEnCharge() == null) {
+            alerte.setDatePriseEnCharge(now);
+        }
+        if (alerte.getDateTraitement() == null) {
+            alerte.setDateTraitement(now);
+        }
+        alerte.setStatut(StatutAlerte.CLOTUREE);
+        alerte.setDateCloture(now);
+        alerte.setTraiteParId(rcId);
+
+        Alerte saved = alerteRepository.save(alerte);
+        notificationService.notifier(
+                saved.getAgriculteurId(),
+                TypeNotification.ALERTE,
+                "Votre alerte " + saved.getType() + " a ete cloturee.",
+                "alertes",
+                saved.getId()
+        );
+        return toResponse(saved);
+    }
+
+    private Alerte findById(String rawId) {
+        if (!ObjectId.isValid(rawId)) {
+            throw new BusinessValidationException("Identifiant d'alerte invalide");
+        }
+        return alerteRepository.findById(new ObjectId(rawId))
+                .orElseThrow(() -> new ResourceNotFoundException("Alerte introuvable"));
+    }
+
+    private String normalizeBlank(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    private AlerteResponse toResponse(Alerte a) {
+        return new AlerteResponse(
+                a.getId() != null ? a.getId().toHexString() : null,
+                a.getType(),
+                a.getDescription(),
+                a.getPosition() == null ? null : new LocalisationDto(a.getPosition().getX(), a.getPosition().getY()),
+                a.getPhotoUrl(),
+                a.getUrgente(),
+                a.getStatut(),
+                a.getDateSignalement(),
+                a.getDatePriseEnCharge(),
+                a.getDateTraitement(),
+                a.getDateCloture(),
+                a.getAgriculteurId() != null ? a.getAgriculteurId().toHexString() : null,
+                a.getVerger() == null ? null : new RefVergerDto(
+                        a.getVerger().getId() != null ? a.getVerger().getId().toHexString() : null,
+                        a.getVerger().getCode(),
+                        a.getVerger().getNom()
+                ),
+                a.getTraiteParId() != null ? a.getTraiteParId().toHexString() : null
+        );
+    }
+}

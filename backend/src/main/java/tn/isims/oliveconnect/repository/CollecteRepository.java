@@ -18,4 +18,6 @@ public interface CollecteRepository extends MongoRepository<Collecte, ObjectId> 
     List<Collecte> findByTourneeIdOrderByOrdrePassageAsc(ObjectId tourneeId);
 
     boolean existsByDemandeId(ObjectId demandeId);
+
+    boolean existsByAlerteId(ObjectId alerteId);
 }

@@ -98,9 +98,17 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedDefaultUsersAndData() {
+        for (User existing : userRepository.findAll()) {
+            String pwd = existing.getPassword();
+            if (pwd != null && pwd.startsWith("{noop}")) {
+                existing.setPassword(passwordEncoder.encode(pwd.substring(6)));
+                userRepository.save(existing);
+            }
+        }
+
         User admin = userRepository.findByEmail("admin@oliveconnect.tn").orElse(null);
 
-        if (userRepository.count() == 0) {
+        if (admin == null) {
             admin = new User(
                     "Ben Salah",
                     "Amira",
@@ -110,7 +118,9 @@ public class DataInitializer implements CommandLineRunner {
             );
             admin.setTelephone("+216 74 000 001");
             admin = userRepository.save(admin);
+        }
 
+        if (userRepository.findByEmail("agriculteur@oliveconnect.tn").isEmpty()) {
             User agriculteur = new User(
                     "Trabelsi",
                     "Karim",
@@ -121,7 +131,9 @@ public class DataInitializer implements CommandLineRunner {
             agriculteur.setTelephone("+216 22 111 222");
             agriculteur.setAdhesion(new Adhesion("ADH-2026-001", "Route de Mahdia Km 12, Sfax", Instant.now()));
             userRepository.save(agriculteur);
+        }
 
+        if (userRepository.findByEmail("sami.agriculteur@oliveconnect.tn").isEmpty()) {
             User autreAgriculteur = new User(
                     "Masmoudi",
                     "Sami",
@@ -132,8 +144,6 @@ public class DataInitializer implements CommandLineRunner {
             autreAgriculteur.setTelephone("+216 23 444 555");
             autreAgriculteur.setAdhesion(new Adhesion("ADH-2026-002", "Chihia, Sfax", Instant.now()));
             userRepository.save(autreAgriculteur);
-
-            log.info("Comptes initiaux créés dans MongoDB : admin@oliveconnect.tn (Admin123!) et agriculteur@oliveconnect.tn (Olive123!)");
         }
 
         List<User> farmers = userRepository.findByRole(Role.AGRICULTEUR);

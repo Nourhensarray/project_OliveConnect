@@ -1,6 +1,7 @@
 package tn.isims.oliveconnect.config;
 
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -10,11 +11,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-
-import java.util.List;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import tn.isims.oliveconnect.security.JwtAuthenticationFilter;
 
 @Configuration
 @EnableMethodSecurity
@@ -22,7 +20,9 @@ public class F1F3SecurityConfig {
 
     @Bean
     @Order(1)
-    public SecurityFilterChain f1F3SecurityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain f1F3SecurityFilterChain(
+            HttpSecurity http,
+            ObjectProvider<JwtAuthenticationFilter> jwtFilterProvider) throws Exception {
         http
                 .securityMatcher(
                         "/api/demandes-recolte/**",
@@ -32,7 +32,8 @@ public class F1F3SecurityConfig {
                         "/api/ressources/**",
                         "/api/tournees/**",
                         "/api/pressoirs/**",
-                        "/api/notifications/**"
+                        "/api/notifications/**",
+                        "/api/alertes/**"
                 )
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
@@ -42,18 +43,11 @@ public class F1F3SecurityConfig {
                                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authentification requise")
                 ))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
-        return http.build();
-    }
 
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:4200"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
-        return source;
+        JwtAuthenticationFilter jwtFilter = jwtFilterProvider.getIfAvailable();
+        if (jwtFilter != null) {
+            http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+        }
+        return http.build();
     }
 }

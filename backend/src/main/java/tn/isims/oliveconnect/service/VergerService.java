@@ -136,6 +136,20 @@ public class VergerService {
         return vergers.stream().map(this::toResponse).toList();
     }
 
+    public List<VergerResponse> listerVergersPourCarte() {
+        ObjectId userId = currentUserService.getCurrentUserId(Role.AGRICULTEUR, Role.RESPONSABLE_COLLECTE);
+        List<Verger> vergers;
+        try {
+            currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+            vergers = vergerRepository.findAll().stream()
+                    .filter(v -> Boolean.TRUE.equals(v.getActif()))
+                    .toList();
+        } catch (ForbiddenOperationException ex) {
+            vergers = vergerRepository.findByAgriculteurIdAndActifTrue(userId);
+        }
+        return vergers.stream().map(this::toResponse).toList();
+    }
+
     private Verger findOwnedVerger(String rawId, ObjectId agriculteurId) {
         if (!ObjectId.isValid(rawId)) {
             throw new BusinessValidationException("Identifiant de verger invalide");

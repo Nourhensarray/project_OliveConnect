@@ -94,11 +94,18 @@ export class AuthService {
   }
 
   getDefaultRoute(): string {
-    if (this.hasDroit('CONSULTER_TABLEAU_BORD')) {
+    const role = this.userRole();
+    if (role === 'ADMINISTRATEUR' || role === 'RESPONSABLE_COLLECTE') {
       return '/dashboard';
     }
-    if (this.hasAnyDroit(['CONSULTER_TOUS_VERGERS', 'CONSULTER_SES_VERGERS'])) {
+    if (role === 'AGRICULTEUR') {
       return '/vergers';
+    }
+    if (role === 'CHEF_EQUIPE') {
+      return '/chef/tournees';
+    }
+    if (role === 'RESPONSABLE_LOGISTIQUE') {
+      return '/logistique/ressources';
     }
     return '/profile';
   }

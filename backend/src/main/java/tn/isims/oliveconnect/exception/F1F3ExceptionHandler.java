@@ -10,6 +10,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import tn.isims.oliveconnect.controller.AlerteController;
 import tn.isims.oliveconnect.controller.CollecteController;
 import tn.isims.oliveconnect.controller.DemandeRecolteController;
 import tn.isims.oliveconnect.controller.NotificationController;
@@ -31,7 +32,8 @@ import java.util.Map;
         PressoirController.class,
         RessourceController.class,
         TourneeController.class,
-        NotificationController.class
+        NotificationController.class,
+        AlerteController.class
 })
 public class F1F3ExceptionHandler {
 

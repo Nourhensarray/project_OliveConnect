@@ -59,4 +59,10 @@ public class VergerController {
             @RequestParam(required = false) Boolean actif) {
         return ResponseEntity.ok(vergerService.listerMesVergers(actif));
     }
+
+    @GetMapping("/carte")
+    @PreAuthorize("hasAnyAuthority('ROLE_AGRICULTEUR', 'AGRICULTEUR', 'ROLE_RESPONSABLE_COLLECTE', 'RESPONSABLE_COLLECTE')")
+    public ResponseEntity<List<VergerResponse>> listerVergersPourCarte() {
+        return ResponseEntity.ok(vergerService.listerVergersPourCarte());
+    }
 }

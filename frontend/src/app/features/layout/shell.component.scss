@@ -149,3 +149,45 @@
     flex-wrap: wrap;
   }
 }
+
+.topbar-rights {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.btn-sm {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.notif-drawer {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.notif-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.86rem;
+  color: #64748b;
+
+  &.unread {
+    color: #0f172a;
+    font-weight: 500;
+  }
+}
+
+.notif-empty {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #64748b;
+}

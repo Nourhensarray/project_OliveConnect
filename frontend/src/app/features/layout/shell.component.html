@@ -42,11 +42,33 @@
         }
       </div>
       <div class="topbar-rights">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleNotifications()">
+          Notifications ({{ unreadCount() }})
+        </button>
         <span class="badge badge-gold">
           {{ authService.droits().length }} droit(s) actif(s)
         </span>
       </div>
     </header>
+
+    @if (showNotifications()) {
+      <section class="notif-drawer">
+        @if (notifications().length === 0) {
+          <p class="notif-empty">Aucune notification.</p>
+        } @else {
+          @for (n of notifications(); track n.id) {
+            <div class="notif-row" [class.unread]="!n.lue">
+              <span><strong>[{{ n.type }}]</strong> {{ n.message }}</span>
+              @if (!n.lue) {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="marquerLue(n.id)">
+                  Marquer lu
+                </button>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
 
     <main class="content">
       <router-outlet />
