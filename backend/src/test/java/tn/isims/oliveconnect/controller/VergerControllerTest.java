@@ -23,6 +23,10 @@ import tn.isims.oliveconnect.exception.F1F3ExceptionHandler;
 import tn.isims.oliveconnect.exception.ForbiddenOperationException;
 import tn.isims.oliveconnect.exception.ResourceNotFoundException;
 import tn.isims.oliveconnect.service.VergerService;
+import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.security.JwtService;
+import tn.isims.oliveconnect.security.CustomUserDetailsService;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,7 +42,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(VergerController.class)
-@Import({F1F3SecurityConfig.class, F1F3ExceptionHandler.class})
+@Import({
+        F1F3SecurityConfig.class,
+        F1F3ExceptionHandler.class,
+        JwtService.class,
+        CustomUserDetailsService.class
+})
 class VergerControllerTest {
 
     @Autowired
@@ -46,6 +55,12 @@ class VergerControllerTest {
 
     @MockitoBean
     private VergerService vergerService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private RoleConfigRepository roleConfigRepository;
 
     private static final String VALID_BODY = """
             {

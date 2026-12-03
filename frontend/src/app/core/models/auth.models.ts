@@ -157,6 +157,7 @@ export interface TauxRemplissageBenneKpi {
   benneId: string;
   benneCode: string;
   capaciteMaxKg: number;
+  capaciteTotaleKg: number;
   nbReceptions: number;
   poidsNetTotalKg: number;
   tauxRemplissageMoyenPct: number;

@@ -300,11 +300,11 @@ const INDEXES = {
     [ { code: 1 }, { unique: true }, "Q13 clé d'import" ]
   ],
   vergers: [
-    [ { code: 1 }, { unique: true }, "Q13 clé d'import" ],
+    [ { code: 1 }, { unique: true, name: "code_1" }, "Q13 clé d'import" ],
     [ { agriculteurId: 1 }, {}, "Q3 mes vergers (RG4)" ],
     [ { localisation: "2dsphere" }, {}, "Q1 carte : vergers d'une zone" ],
     [ { "statut.valeur": 1, "parcelles.variete._id": 1 }, {}, "Q2 filtres de la carte" ],
-    [ { "parcelles.code": 1 }, { unique: true, ...partielString("parcelles.code") },
+    [ { "parcelles.code": 1 }, { unique: true, name: "parcelles.code_1", ...partielString("parcelles.code") },
       "unicité du code de parcelle entre vergers" ]
   ],
   releves_maturite: [
@@ -319,7 +319,7 @@ const INDEXES = {
     [ { position: "2dsphere" }, {}, "Q5 alertes autour d'un point" ]
   ],
   demandes_recolte: [
-    [ { numeroSuivi: 1 }, { unique: true }, "Q7 suivi d'une demande" ],
+    [ { numeroSuivi: 1 }, { unique: true, name: "numeroSuivi_1" }, "Q7 suivi d'une demande" ],
     [ { statut: 1, type: -1, dateDeclaration: 1 }, {}, "Q6 demandes à valider" ],
     [ { agriculteurId: 1, dateDeclaration: -1 }, {}, "Q3 mes demandes (RG4)" ]
   ],

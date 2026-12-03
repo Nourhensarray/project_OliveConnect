@@ -74,9 +74,9 @@
 
     <div class="kpi-grid">
       <div class="card kpi-card">
-        <span class="kpi-label">Rendement moyen</span>
-        <strong class="kpi-value">{{ p.rendementMoyenKgParHa }} kg/ha</strong>
-        <span class="kpi-sub">{{ p.totalQuantiteRecolteeKg }} kg récoltés ({{ p.totalCollectesTerminees }} collectes)</span>
+        <span class="kpi-label">Olives récoltées</span>
+        <strong class="kpi-value">{{ p.totalQuantiteRecolteeKg }} kg</strong>
+        <span class="kpi-sub">{{ p.totalCollectesTerminees }} collectes terminées · {{ p.rendementMoyenKgParHa }} kg/ha en moyenne</span>
       </div>
 
       <div class="card kpi-card">
@@ -111,17 +111,17 @@
               <div class="bar-item">
                 <div class="bar-header">
                   <span><strong>{{ r.vergerCode }}</strong> — {{ r.vergerNom }}</span>
-                  <span class="bar-metric">{{ r.rendementKgParHa }} kg/ha</span>
+                  <span class="bar-metric">{{ r.quantiteRecolteeKg }} kg récoltés</span>
                 </div>
                 <div class="progress-track">
                   <div
                     class="progress-fill olive"
-                    [style.width.%]="barWidthPct(r.rendementKgParHa, maxRendementHa())"
+                    [style.width.%]="barWidthPct(r.quantiteRecolteeKg, maxQuantiteRecoltee())"
                   ></div>
                 </div>
                 <div class="bar-meta">
-                  <span>{{ r.quantiteRecolteeKg }} / {{ r.quantiteEstimeeKg }} kg ({{ r.tauxRealisationPct }}%)</span>
-                  <span>{{ r.rendementKgParArbre }} kg/arbre · {{ r.nbCollectes }} collecte(s)</span>
+                  <span>Estime : {{ r.quantiteEstimeeKg }} kg ({{ r.tauxRealisationPct }}%)</span>
+                  <span>{{ r.rendementKgParHa }} kg/ha · {{ r.nbCollectes }} collecte(s)</span>
                 </div>
               </div>
             }
@@ -138,7 +138,7 @@
             @for (b of p.remplissageParBenne; track b.benneId) {
               <div class="bar-item">
                 <div class="bar-header">
-                  <span><strong>{{ b.benneCode }}</strong> (capacité {{ b.capaciteMaxKg }} kg)</span>
+                  <span><strong>{{ b.benneCode }}</strong> (capacité {{ b.capaciteMaxKg }} kg par réception)</span>
                   <span class="bar-metric">{{ b.tauxRemplissageMoyenPct }}%</span>
                 </div>
                 <div class="progress-track">
@@ -148,7 +148,7 @@
                   ></div>
                 </div>
                 <div class="bar-meta">
-                  <span>Poids net cumulé : {{ b.poidsNetTotalKg }} kg</span>
+                  <span>Poids net : {{ b.poidsNetTotalKg }} / {{ b.capaciteTotaleKg }} kg de capacité cumulée</span>
                   <span>{{ b.nbReceptions }} réception(s)</span>
                 </div>
               </div>

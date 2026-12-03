@@ -93,6 +93,11 @@ export class ShellComponent implements OnInit {
         visible: this.authService.hasRole(['ADMINISTRATEUR']),
       },
       {
+        label: 'Demandes d’inscription',
+        route: '/inscriptions',
+        visible: this.authService.hasRole(['ADMINISTRATEUR']),
+      },
+      {
         label: 'Rôles & Droits',
         route: '/roles',
         visible: this.authService.hasRole(['ADMINISTRATEUR']),

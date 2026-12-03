@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataMongoTest
 @TestPropertySource(properties = {
         "spring.mongodb.uri=mongodb://localhost:27017/oliveconnect_test",
-        "spring.data.mongodb.auto-index-creation=false"
+        "spring.data.mongodb.auto-index-creation=true"
 })
 class DemandeRecolteDaoTest {
 

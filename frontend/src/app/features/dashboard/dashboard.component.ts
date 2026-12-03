@@ -39,9 +39,9 @@ export class DashboardComponent implements OnInit {
     return Object.entries(rep).map(([label, count]) => ({ label, count }));
   });
 
-  readonly maxRendementHa = computed(() => {
+  readonly maxQuantiteRecoltee = computed(() => {
     const list = this.performances()?.rendementsParVerger ?? [];
-    return Math.max(1, ...list.map((r) => r.rendementKgParHa));
+    return Math.max(1, ...list.map((r) => r.quantiteRecolteeKg));
   });
 
   ngOnInit(): void {

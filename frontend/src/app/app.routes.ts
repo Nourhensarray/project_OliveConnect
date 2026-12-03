@@ -123,6 +123,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'inscriptions',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRATEUR'] },
+        loadComponent: () =>
+          import('./features/inscriptions/inscriptions.component').then(
+            (m) => m.InscriptionsComponent,
+          ),
+      },
+      {
         path: 'roles',
         canActivate: [roleGuard],
         data: { roles: ['ADMINISTRATEUR'] },

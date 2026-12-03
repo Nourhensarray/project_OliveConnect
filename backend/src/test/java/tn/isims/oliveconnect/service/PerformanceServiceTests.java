@@ -100,13 +100,20 @@ class PerformanceServiceTests {
                 .append("_id", benneId)
                 .append("benneCode", "BNE-01")
                 .append("capaciteMaxKg", 6000.0)
+                .append("capaciteTotaleKg", 12000.0)
                 .append("nbReceptions", 2L)
-                .append("poidsNetTotalKg", 10200.0)
-                .append("tauxMoyen", 0.85);
+                .append("poidsNetTotalKg", 10200.0);
+        Document benneDoc2 = new Document()
+                .append("_id", new ObjectId("65b000000000000000000021"))
+                .append("benneCode", "BNE-02")
+                .append("capaciteMaxKg", 8000.0)
+                .append("capaciteTotaleKg", 8000.0)
+                .append("nbReceptions", 1L)
+                .append("poidsNetTotalKg", 6400.0);
 
         AggregationResults<Document> rendementRes = new AggregationResults<>(List.of(rendementDoc), new Document());
         AggregationResults<Document> delaiRes = new AggregationResults<>(List.of(delaiDoc), new Document());
-        AggregationResults<Document> benneRes = new AggregationResults<>(List.of(benneDoc), new Document());
+        AggregationResults<Document> benneRes = new AggregationResults<>(List.of(benneDoc, benneDoc2), new Document());
 
         when(mongoTemplate.aggregate(any(Aggregation.class), eq("collectes"), eq(Document.class)))
                 .thenAnswer(inv -> {
@@ -121,8 +128,9 @@ class PerformanceServiceTests {
                     Aggregation agg = inv.getArgument(0);
                     Document pipelineDoc = agg.toDocument("receptions_pressoir", Aggregation.DEFAULT_CONTEXT);
                     String json = pipelineDoc.toJson();
-                    assertTrue(json.contains("$ifNull"));
-                    assertTrue(json.contains("$divide"));
+                    assertTrue(json.contains("capaciteMax"));
+                    assertTrue(json.contains("poidsNet"));
+                    assertTrue(json.contains("$sum"));
                     return benneRes;
                 });
 
@@ -136,12 +144,13 @@ class PerformanceServiceTests {
         assertEquals(1500.0, response.rendementMoyenKgParHa());
         assertEquals(1.5, response.delaiMoyenCollecteHeures());
         assertEquals(50.0, response.tauxRespectDelaiGlobalPct());
-        assertEquals(85.0, response.tauxRemplissageMoyenPct());
+        assertEquals(83.0, response.tauxRemplissageMoyenPct());
 
         assertEquals(1, response.rendementsParVerger().size());
         assertEquals(60.0, response.rendementsParVerger().get(0).rendementKgParArbre());
         assertEquals(1, response.delaisParVerger().size());
-        assertEquals(1, response.remplissageParBenne().size());
+        assertEquals(2, response.remplissageParBenne().size());
         assertEquals(85.0, response.remplissageParBenne().get(0).tauxRemplissageMoyenPct());
+        assertEquals(80.0, response.remplissageParBenne().get(1).tauxRemplissageMoyenPct());
     }
 }
