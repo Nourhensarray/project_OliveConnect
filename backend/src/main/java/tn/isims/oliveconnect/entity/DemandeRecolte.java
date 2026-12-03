@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 
 import java.time.Instant;
 
@@ -20,6 +21,7 @@ public class DemandeRecolte {
     @Id
     private ObjectId id;
 
+    @Indexed(name = "numeroSuivi_1", unique = true)
     private String numeroSuivi;
     private TypeRecolte type;
     private Instant dateSouhaitee;

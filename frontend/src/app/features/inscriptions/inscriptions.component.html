@@ -1,0 +1,137 @@
+<div class="page-header">
+  <div>
+    <h1>Demandes d'inscription</h1>
+    <p>Examinez les demandes, puis créez le compte agriculteur ou indiquez le motif du refus.</p>
+  </div>
+  <span class="badge badge-gold">{{ enAttente() }} en attente</span>
+</div>
+
+@if (successMessage()) {
+  <div class="alert alert-success mb-1">{{ successMessage() }}</div>
+}
+@if (errorMessage() && !action()) {
+  <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
+}
+
+<div class="card inscription-toolbar">
+  <div class="filter-tabs" role="group" aria-label="Filtrer les demandes">
+    <button type="button" class="btn" [class.btn-primary]="statutFiltre() === 'EN_ATTENTE'" (click)="filtrer('EN_ATTENTE')">
+      En attente
+    </button>
+    <button type="button" class="btn" [class.btn-primary]="statutFiltre() === ''" (click)="filtrer('')">
+      Toutes les demandes
+    </button>
+  </div>
+  <button type="button" class="btn btn-secondary" [disabled]="loading()" (click)="chargerDemandes()">
+    Actualiser
+  </button>
+</div>
+
+<div class="card inscription-table-card">
+  @if (loading()) {
+    <div class="empty-state">Chargement des demandes...</div>
+  } @else if (demandes().length === 0) {
+    <div class="empty-state">Aucune demande dans ce filtre.</div>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Demandeur</th>
+            <th>Coordonnées</th>
+            <th>Adresse du verger</th>
+            <th>Date</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (demande of demandes(); track demande.id) {
+            <tr>
+              <td><strong>{{ demande.prenom }} {{ demande.nom }}</strong></td>
+              <td>
+                <div>{{ demande.email }}</div>
+                <div class="cell-sub">{{ demande.telephone || 'Téléphone non fourni' }}</div>
+              </td>
+              <td>{{ demande.adresseVerger }}</td>
+              <td>{{ formatDate(demande.dateDemande) }}</td>
+              <td>
+                <span class="badge" [class.badge-gold]="demande.statut === 'EN_ATTENTE'" [class.badge-active]="demande.statut === 'VALIDEE'" [class.badge-inactive]="demande.statut === 'REFUSEE'">
+                  {{ demande.statut === 'EN_ATTENTE' ? 'En attente' : (demande.statut === 'VALIDEE' ? 'Validée' : 'Refusée') }}
+                </span>
+                @if (demande.motifRefus) {
+                  <div class="cell-sub">{{ demande.motifRefus }}</div>
+                }
+              </td>
+              <td>
+                @if (demande.statut === 'EN_ATTENTE') {
+                  <div class="actions-row">
+                    <button type="button" class="btn btn-primary btn-sm" (click)="ouvrirValidation(demande)">Valider</button>
+                    <button type="button" class="btn btn-danger btn-sm" (click)="ouvrirRefus(demande)">Refuser</button>
+                  </div>
+                } @else if (demande.utilisateurId) {
+                  <span class="cell-sub">Compte créé</span>
+                } @else {
+                  <span class="cell-sub">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (action() === 'valider' && demandeEnTraitement(); as demande) {
+  <div class="modal-backdrop" (click)="fermerModal()">
+    <section class="modal card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Valider la demande</h2>
+        <button type="button" class="close-btn" aria-label="Fermer" (click)="fermerModal()">×</button>
+      </div>
+      <p>Un compte <strong>Agriculteur</strong> sera créé pour {{ demande.prenom }} {{ demande.nom }} ({{ demande.email }}).</p>
+      <p class="modal-hint">Choisissez un mot de passe initial et communiquez-le au demandeur.</p>
+      @if (errorMessage()) { <div class="alert alert-error mb-1">{{ errorMessage() }}</div> }
+      <form [formGroup]="validationForm" (ngSubmit)="valider()">
+        <div class="form-group">
+          <label for="motDePasseInitial">Mot de passe initial (8 caractères minimum)</label>
+          <input id="motDePasseInitial" type="password" formControlName="motDePasseInitial" autocomplete="new-password" />
+          @if (validationForm.controls.motDePasseInitial.touched && validationForm.controls.motDePasseInitial.invalid) {
+            <span class="field-error">Saisissez un mot de passe d'au moins 8 caractères.</span>
+          }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="fermerModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary">Valider et créer le compte</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (action() === 'refuser' && demandeEnTraitement(); as demande) {
+  <div class="modal-backdrop" (click)="fermerModal()">
+    <section class="modal card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Refuser la demande</h2>
+        <button type="button" class="close-btn" aria-label="Fermer" (click)="fermerModal()">×</button>
+      </div>
+      <p>Demande de {{ demande.prenom }} {{ demande.nom }} ({{ demande.email }}).</p>
+      @if (errorMessage()) { <div class="alert alert-error mb-1">{{ errorMessage() }}</div> }
+      <form [formGroup]="refusForm" (ngSubmit)="refuser()">
+        <div class="form-group">
+          <label for="motifRefus">Motif du refus</label>
+          <textarea id="motifRefus" rows="4" maxlength="500" formControlName="motifRefus"></textarea>
+          @if (refusForm.controls.motifRefus.touched && refusForm.controls.motifRefus.invalid) {
+            <span class="field-error">Le motif du refus est obligatoire.</span>
+          }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="fermerModal()">Annuler</button>
+          <button type="submit" class="btn btn-danger">Confirmer le refus</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

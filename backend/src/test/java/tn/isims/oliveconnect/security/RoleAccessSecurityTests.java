@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.mongodb.client.MongoClient;
 import org.bson.types.ObjectId;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,6 +14,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,9 +35,17 @@ import tn.isims.oliveconnect.repository.ReceptionPressoirRepository;
 import tn.isims.oliveconnect.repository.RoleConfigRepository;
 import tn.isims.oliveconnect.repository.UserRepository;
 import tn.isims.oliveconnect.repository.VergerRepository;
+import tn.isims.oliveconnect.repository.AlerteRepository;
+import tn.isims.oliveconnect.repository.DemandeRecolteRepository;
+import tn.isims.oliveconnect.repository.PressoirRepository;
+import tn.isims.oliveconnect.repository.RessourceRepository;
+import tn.isims.oliveconnect.repository.TourneeRepository;
+import tn.isims.oliveconnect.repository.VarieteRepository;
+import tn.isims.oliveconnect.repository.NotificationRepository;
 import tn.isims.oliveconnect.service.PerformanceService;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,6 +70,12 @@ class RoleAccessSecurityTests {
     private MongoClient mongoClient;
 
     @MockitoBean
+    private MongoTemplate mongoTemplate;
+
+    @MockitoBean
+    private GridFsTemplate gridFsTemplate;
+
+    @MockitoBean
     private UserRepository userRepository;
 
     @MockitoBean
@@ -78,6 +95,27 @@ class RoleAccessSecurityTests {
 
     @MockitoBean
     private ReceptionPressoirRepository receptionPressoirRepository;
+
+    @MockitoBean
+    private AlerteRepository alerteRepository;
+
+    @MockitoBean
+    private DemandeRecolteRepository demandeRecolteRepository;
+
+    @MockitoBean
+    private PressoirRepository pressoirRepository;
+
+    @MockitoBean
+    private RessourceRepository ressourceRepository;
+
+    @MockitoBean
+    private TourneeRepository tourneeRepository;
+
+    @MockitoBean
+    private VarieteRepository varieteRepository;
+
+    @MockitoBean
+    private NotificationRepository notificationRepository;
 
     @MockitoBean
     private PerformanceService performanceService;
@@ -127,6 +165,12 @@ class RoleAccessSecurityTests {
                 .andExpect(status().isForbidden());
 
         ObjectId farmerOid = new ObjectId();
+        Document farmerDocument = new Document("_id", farmerOid)
+                .append("email", "farmer@oliveconnect.tn")
+                .append("role", "AGRICULTEUR")
+                .append("actif", true);
+        when(mongoTemplate.findOne(any(), eq(Document.class), eq("utilisateurs")))
+                .thenReturn(farmerDocument);
         Verger sample = Verger.builder()
                 .id(new ObjectId())
                 .code("V-1")

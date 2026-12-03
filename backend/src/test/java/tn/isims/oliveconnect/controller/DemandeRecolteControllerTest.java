@@ -19,6 +19,10 @@ import tn.isims.oliveconnect.exception.BusinessValidationException;
 import tn.isims.oliveconnect.exception.F1F3ExceptionHandler;
 import tn.isims.oliveconnect.exception.ForbiddenOperationException;
 import tn.isims.oliveconnect.service.DemandeRecolteService;
+import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.UserRepository;
+import tn.isims.oliveconnect.security.JwtService;
+import tn.isims.oliveconnect.security.CustomUserDetailsService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +36,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DemandeRecolteController.class)
-@Import({F1F3SecurityConfig.class, F1F3ExceptionHandler.class})
+@Import({
+        F1F3SecurityConfig.class,
+        F1F3ExceptionHandler.class,
+        JwtService.class,
+        CustomUserDetailsService.class
+})
 class DemandeRecolteControllerTest {
 
     @Autowired
@@ -40,6 +49,12 @@ class DemandeRecolteControllerTest {
 
     @MockitoBean
     private DemandeRecolteService demandeRecolteService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private RoleConfigRepository roleConfigRepository;
 
     @Test
     @WithMockUser(username = "farmer@olive.tn", roles = "AGRICULTEUR")

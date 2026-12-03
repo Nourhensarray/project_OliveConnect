@@ -83,10 +83,12 @@ public class PerformanceService {
                 : 0.0;
 
         long totalReceptions = remplissages.stream().mapToLong(TauxRemplissageBenneKpi::nbReceptions).sum();
-        double tauxRemplissageGlobal = totalReceptions > 0
-                ? round2(remplissages.stream()
-                        .mapToDouble(r -> r.tauxRemplissageMoyenPct() * r.nbReceptions())
-                        .sum() / totalReceptions)
+        double poidsTotalBennes = remplissages.stream()
+                .mapToDouble(TauxRemplissageBenneKpi::poidsNetTotalKg).sum();
+        double capaciteTotaleBennes = remplissages.stream()
+                .mapToDouble(TauxRemplissageBenneKpi::capaciteTotaleKg).sum();
+        double tauxRemplissageGlobal = capaciteTotaleBennes > 0
+                ? round2(poidsTotalBennes * 100.0 / capaciteTotaleBennes)
                 : 0.0;
 
         return new PerformanceDashboardResponse(
@@ -118,8 +120,8 @@ public class PerformanceService {
             if (isValidObjectId(r.vergerId())) {
                 Indicateur ind = new Indicateur();
                 ind.setType("RENDEMENT_VERGER");
-                ind.setSomme(r.rendementKgParHa());
-                ind.setNb(1);
+                ind.setSomme(r.quantiteRecolteeKg());
+                ind.setNb((int) Math.min(Integer.MAX_VALUE, r.nbCollectes()));
                 ind.setPeriodeDebut(snapshot.dateDebut());
                 ind.setPeriodeFin(snapshot.dateFin());
                 ind.setDateCalcul(now);
@@ -272,19 +274,14 @@ public class PerformanceService {
         Criteria criteria = Criteria.where("dateReception")
                 .gte(Date.from(dateDebut))
                 .lte(Date.from(dateFin))
-                .and("benne._id").ne(null);
+                .and("benne._id").ne(null)
+                .and("benne.capaciteMax").gt(0);
 
         AggregationOperation projectOp = Aggregation.project()
                 .and("benne._id").as("benneId")
                 .and("benne.code").as("benneCode")
                 .and("benne.capaciteMax").as("capaciteMax")
-                .and("poidsNet").as("poidsNet")
-                .and(ConditionalOperators.ifNull("tauxRemplissage")
-                        .then(ConditionalOperators.when(
-                                ComparisonOperators.Gt.valueOf("benne.capaciteMax").greaterThanValue(0))
-                                .thenValueOf(ArithmeticOperators.Divide.valueOf("poidsNet").divideBy("benne.capaciteMax"))
-                                .otherwise(0.0)))
-                .as("tauxEffectif");
+                .and("poidsNet").as("poidsNet");
 
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(criteria),
@@ -292,10 +289,10 @@ public class PerformanceService {
                 Aggregation.group("benneId")
                         .first("benneCode").as("benneCode")
                         .first("capaciteMax").as("capaciteMaxKg")
+                        .sum("capaciteMax").as("capaciteTotaleKg")
                         .count().as("nbReceptions")
-                        .sum("poidsNet").as("poidsNetTotalKg")
-                        .avg("tauxEffectif").as("tauxMoyen"),
-                Aggregation.sort(Sort.Direction.DESC, "tauxMoyen")
+                        .sum("poidsNet").as("poidsNetTotalKg"),
+                Aggregation.sort(Sort.Direction.DESC, "poidsNetTotalKg")
         );
 
         AggregationResults<Document> results =
@@ -303,15 +300,22 @@ public class PerformanceService {
 
         List<TauxRemplissageBenneKpi> list = new ArrayList<>();
         for (Document doc : results.getMappedResults()) {
+            double capaciteTotale = toDouble(doc.get("capaciteTotaleKg"));
+            double poidsNetTotal = toDouble(doc.get("poidsNetTotalKg"));
+            double tauxRemplissage = capaciteTotale > 0
+                    ? round2(poidsNetTotal * 100.0 / capaciteTotale)
+                    : 0.0;
             list.add(new TauxRemplissageBenneKpi(
                     extractId(doc.get("_id")),
                     doc.getString("benneCode"),
                     round2(toDouble(doc.get("capaciteMaxKg"))),
+                    round2(capaciteTotale),
                     toLong(doc.get("nbReceptions")),
-                    round2(toDouble(doc.get("poidsNetTotalKg"))),
-                    round2(toDouble(doc.get("tauxMoyen")) * 100.0)
+                    round2(poidsNetTotal),
+                    tauxRemplissage
             ));
         }
+        list.sort((a, b) -> Double.compare(b.tauxRemplissageMoyenPct(), a.tauxRemplissageMoyenPct()));
         return list;
     }
 
