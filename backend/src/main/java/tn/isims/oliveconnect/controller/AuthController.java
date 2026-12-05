@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.isims.oliveconnect.dto.AuthResponse;
 import tn.isims.oliveconnect.dto.ChangePasswordRequest;
 import tn.isims.oliveconnect.dto.LoginRequest;
+import tn.isims.oliveconnect.dto.UpdateOwnProfileRequest;
+import tn.isims.oliveconnect.dto.UserResponse;
 import tn.isims.oliveconnect.security.CustomUserDetails;
 import tn.isims.oliveconnect.service.AuthService;
 
@@ -42,5 +44,12 @@ public class AuthController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(userDetails, request);
+    }
+
+    @PostMapping("/profile")
+    public UserResponse updateProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @Valid @RequestBody UpdateOwnProfileRequest request) {
+        return authService.updateProfile(userDetails, request);
     }
 }

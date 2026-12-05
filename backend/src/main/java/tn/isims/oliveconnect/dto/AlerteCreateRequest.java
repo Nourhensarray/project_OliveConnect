@@ -10,6 +10,10 @@ public record AlerteCreateRequest(
         @NotBlank(message = "Le verger est obligatoire")
         String vergerId,
 
+        @NotBlank(message = "L'identifiant local de demande est obligatoire")
+        @Size(max = 80)
+        String clientRequestId,
+
         @NotNull(message = "Le type d'alerte est obligatoire")
         TypeAlerte type,
 

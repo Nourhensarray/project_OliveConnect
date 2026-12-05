@@ -1,6 +1,6 @@
-# OliveConnect
+# Zaytouna
 
-Plateforme de gestion de la chaîne oléicole (vergers, collectes, tournées, logistique, pressoir), structurée en deux dossiers :
+Plateforme de gestion de la chaîne oléicole (vergers, collectes, tournées, logistique, pressoir). Zaytouna est le nom affiché dans l’interface; le dépôt, les adresses de démonstration et la base MongoDB conservent leurs identifiants techniques existants. Le projet est structuré en deux dossiers :
 
 - `backend/` — API REST Spring Boot 4 (Java 17, Spring Security + JWT, MongoDB)
 - `frontend/` — Application Web Angular 21

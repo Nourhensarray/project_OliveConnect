@@ -35,7 +35,7 @@ export class ShellComponent implements OnInit {
       {
         label: 'Tableau de bord',
         route: '/dashboard',
-        visible: this.authService.hasRole(['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE']),
+        visible: this.authService.hasRole(['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR']),
       },
       {
         label: 'Mes vergers',
@@ -101,6 +101,21 @@ export class ShellComponent implements OnInit {
         label: 'Rôles & Droits',
         route: '/roles',
         visible: this.authService.hasRole(['ADMINISTRATEUR']),
+      },
+      {
+        label: 'Imports & saisies',
+        route: '/admin/imports',
+        visible: this.authService.hasRole(['ADMINISTRATEUR', 'RESPONSABLE_LOGISTIQUE']),
+      },
+      {
+        label: 'Supervision & sauvegardes',
+        route: '/admin/supervision',
+        visible: this.authService.hasRole(['ADMINISTRATEUR']),
+      },
+      {
+        label: 'Capacité du pressoir',
+        route: '/pressoir/capacites',
+        visible: this.authService.hasRole(['RESPONSABLE_PRESSOIR']),
       },
       {
         label: 'Mon profil',

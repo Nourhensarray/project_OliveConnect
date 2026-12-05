@@ -12,6 +12,10 @@
     </section>
   }
 
+  @if (pendingOffline() > 0) {
+    <section class="alert alert-warning" role="status">{{ pendingOffline() }} alerte(s) en attente d’envoi. Elles seront synchronisées au retour de la connexion.</section>
+  }
+
   @if (errorMessage(); as error) {
     <section class="alert alert-error" role="alert">
       <strong>Attention</strong>

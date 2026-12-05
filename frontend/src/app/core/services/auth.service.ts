@@ -68,6 +68,15 @@ export class AuthService {
     });
   }
 
+  updateProfile(payload: Pick<User, 'nom' | 'prenom' | 'email' | 'telephone'>): Observable<User> {
+    return this.http.post<User>('/api/auth/profile', payload).pipe(
+      tap((user) => {
+        const token = this._token();
+        if (token) this.saveSession(token, user, this._droits());
+      }),
+    );
+  }
+
   logout(redirect = true): void {
     this.clearSession();
     if (redirect) {
@@ -95,7 +104,11 @@ export class AuthService {
 
   getDefaultRoute(): string {
     const role = this.userRole();
-    if (role === 'ADMINISTRATEUR' || role === 'RESPONSABLE_COLLECTE') {
+    if (
+      role === 'ADMINISTRATEUR' ||
+      role === 'RESPONSABLE_COLLECTE' ||
+      role === 'RESPONSABLE_PRESSOIR'
+    ) {
       return '/dashboard';
     }
     if (role === 'AGRICULTEUR') {

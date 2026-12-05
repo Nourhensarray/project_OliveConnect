@@ -14,6 +14,10 @@ export class UserService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/users';
 
+  getPressoirs(): Observable<Array<{id:string;code:string;nom:string}>> {
+    return this.http.get<Array<{id:string;code:string;nom:string}>>('/api/pressoirs');
+  }
+
   getAll(filters?: { role?: RoleName | ''; actif?: '' | 'true' | 'false'; search?: string }): Observable<User[]> {
     let params = new HttpParams();
     if (filters?.role) {

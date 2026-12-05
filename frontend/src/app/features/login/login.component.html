@@ -1,15 +1,32 @@
 <div class="login-wrapper">
+  <div class="login-layout">
+    <aside class="login-visual" aria-label="Zaytouna, au cœur de la filière oléicole">
+      <span class="visual-kicker">Zaytouna · Filière oléicole</span>
+      <div class="visual-copy">
+        <h2>La saison avance mieux quand chacun est connecté.</h2>
+        <p>Vergers, récoltes et équipes réunis dans un même espace de travail.</p>
+      </div>
+      <span class="visual-caption">Au cœur des oliviers, au rythme du terrain.</span>
+    </aside>
+
   <div class="login-card card">
+    <a class="login-back" routerLink="/" aria-label="Retour à l’accueil Zaytouna">
+      <span aria-hidden="true">←</span> Retour à l’accueil
+    </a>
     <div class="brand">
-      <div class="brand-mark">OC</div>
+      <img class="brand-mark" src="/images/zaytouna-logo.jpg" alt="" />
       <div>
-        <h1>OliveConnect</h1>
+        <h1>Zaytouna</h1>
         <p>Plateforme de gestion oléicole</p>
       </div>
     </div>
 
     <h2>Connexion à votre espace</h2>
     <p class="subtitle">Identifiez-vous avec votre adresse email et votre mot de passe.</p>
+    <div class="login-links">
+      <a href="/carte-publique">Consulter la carte publique des vergers</a>
+      <p>Pas encore de compte agriculteur ? <a routerLink="/demande-inscription">Déposer une demande d’inscription</a></p>
+    </div>
 
     @if (errorMessage()) {
       <div class="alert alert-error">{{ errorMessage() }}</div>
@@ -87,7 +104,15 @@
         >
           Resp. Logistique
         </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          (click)="fillDemo('rp@olive.tn', '123456')"
+        >
+          Resp. Pressoir
+        </button>
       </div>
     </div>
+  </div>
   </div>
 </div>

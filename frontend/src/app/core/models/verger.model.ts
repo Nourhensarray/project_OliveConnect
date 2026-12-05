@@ -66,4 +66,10 @@ export interface VergerResponse {
   nbArbres: number;
   statut?: StatutVergerDto;
   rendementEstime?: number;
+  niveauMaturite?: number;
+  dateReleveMaturite?: string;
+}
+
+export interface VergerCarteResponse extends Omit<VergerResponse, 'parcelles'> {
+  varietes: string[];
 }

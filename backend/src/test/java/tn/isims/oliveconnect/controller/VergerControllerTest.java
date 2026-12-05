@@ -15,6 +15,7 @@ import tn.isims.oliveconnect.dto.RefVarieteDto;
 import tn.isims.oliveconnect.dto.StatutVergerDto;
 import tn.isims.oliveconnect.dto.VergerResponse;
 import tn.isims.oliveconnect.dto.VergerSaveRequest;
+import tn.isims.oliveconnect.dto.VergerCartePubliqueResponse;
 import tn.isims.oliveconnect.entity.SourceStatutVerger;
 import tn.isims.oliveconnect.entity.StatutVerger;
 import tn.isims.oliveconnect.entity.TypeOlive;
@@ -61,6 +62,19 @@ class VergerControllerTest {
 
     @MockitoBean
     private RoleConfigRepository roleConfigRepository;
+
+    @Test
+    void cartePubliqueSansAuthentificationRetourneUnResumePublicSansDonneesPersonnelles() throws Exception {
+        when(vergerService.listerPositionsCartePublique("MATURE", "CHET"))
+                .thenReturn(List.of(new VergerCartePubliqueResponse(new LocalisationDto(10.76, 34.74), "MATURE", List.of("Chetoui"), 72.0)));
+
+        mockMvc.perform(get("/api/vergers/carte/publique").param("statut", "MATURE").param("variete", "CHET"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].localisation.longitude").value(10.76))
+                .andExpect(jsonPath("$[0].localisation.latitude").value(34.74))
+                .andExpect(jsonPath("$[0].niveauMaturite").value(72.0))
+                .andExpect(jsonPath("$[0].nom").doesNotExist());
+    }
 
     private static final String VALID_BODY = """
             {

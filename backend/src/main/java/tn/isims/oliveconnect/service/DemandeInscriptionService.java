@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import tn.isims.oliveconnect.dto.DemandeInscriptionResponse;
+import tn.isims.oliveconnect.dto.DemandeInscriptionCreateRequest;
 import tn.isims.oliveconnect.dto.RefuserDemandeInscriptionRequest;
 import tn.isims.oliveconnect.dto.ValiderDemandeInscriptionRequest;
 import tn.isims.oliveconnect.entity.Adhesion;
@@ -44,6 +45,25 @@ public class DemandeInscriptionService {
                 .sorted((a, b) -> compareDates(a.getDateDemande(), b.getDateDemande()))
                 .map(DemandeInscriptionService::toResponse)
                 .toList();
+    }
+
+    public DemandeInscriptionResponse creerDemande(DemandeInscriptionCreateRequest request) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte utilise déjà cette adresse e-mail");
+        }
+        if (demandeRepository.existsByEmailIgnoreCaseAndStatut(email, StatutInscription.EN_ATTENTE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Une demande est déjà en attente pour cette adresse e-mail");
+        }
+        DemandeInscription demande = new DemandeInscription();
+        demande.setNom(request.nom().trim());
+        demande.setPrenom(request.prenom().trim());
+        demande.setEmail(email);
+        demande.setTelephone(UserMapper.trimToNull(request.telephone()));
+        demande.setAdresseVerger(request.adresseVerger().trim());
+        demande.setDateDemande(Instant.now());
+        demande.setStatut(StatutInscription.EN_ATTENTE);
+        return toResponse(demandeRepository.save(demande));
     }
 
     public DemandeInscriptionResponse valider(

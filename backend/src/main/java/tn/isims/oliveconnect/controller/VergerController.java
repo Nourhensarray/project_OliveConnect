@@ -14,8 +14,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import tn.isims.oliveconnect.dto.VergerResponse;
 import tn.isims.oliveconnect.dto.VergerSaveRequest;
+import tn.isims.oliveconnect.dto.CarteEnvironsResponse;
+import tn.isims.oliveconnect.dto.VergerCarteResponse;
+import tn.isims.oliveconnect.dto.VergerCartePubliqueResponse;
+import tn.isims.oliveconnect.dto.LocalisationDto;
 import tn.isims.oliveconnect.service.VergerService;
 
 import java.util.List;
@@ -62,7 +67,32 @@ public class VergerController {
 
     @GetMapping("/carte")
     @PreAuthorize("hasAnyAuthority('ROLE_AGRICULTEUR', 'AGRICULTEUR', 'ROLE_RESPONSABLE_COLLECTE', 'RESPONSABLE_COLLECTE')")
-    public ResponseEntity<List<VergerResponse>> listerVergersPourCarte() {
-        return ResponseEntity.ok(vergerService.listerVergersPourCarte());
+    public ResponseEntity<List<VergerCarteResponse>> listerVergersPourCarte(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "500") int size) {
+        if (page < 0 || size < 1 || size > 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page invalide (taille autorisée : 1 à 500)");
+        }
+        return ResponseEntity.ok(vergerService.listerVergersPourCarte(page, size));
+    }
+
+    @GetMapping("/carte/publique")
+    public ResponseEntity<List<VergerCartePubliqueResponse>> cartePublique(
+            @RequestParam(required = false) String statut,
+            @RequestParam(required = false) String variete) {
+        return ResponseEntity.ok(vergerService.listerPositionsCartePublique(statut, variete));
+    }
+
+    @GetMapping("/carte/environs")
+    @PreAuthorize("hasAnyAuthority('ROLE_AGRICULTEUR', 'AGRICULTEUR', 'ROLE_RESPONSABLE_COLLECTE', 'RESPONSABLE_COLLECTE')")
+    public ResponseEntity<CarteEnvironsResponse> carteEnvirons(
+            @RequestParam double latitude, @RequestParam double longitude,
+            @RequestParam(defaultValue = "10") double rayonKm) {
+        if (!Double.isFinite(latitude) || latitude < -90 || latitude > 90
+                || !Double.isFinite(longitude) || longitude < -180 || longitude > 180
+                || !Double.isFinite(rayonKm) || rayonKm <= 0 || rayonKm > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordonnees invalides ou rayon hors limites (0-100 km)");
+        }
+        return ResponseEntity.ok(vergerService.listerEnvirons(latitude, longitude, rayonKm));
     }
 }

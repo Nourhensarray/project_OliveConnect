@@ -18,7 +18,6 @@ public enum Role {
 
     AGRICULTEUR("Agriculteur", List.of(
             "CONSULTER_SES_VERGERS",
-            "CONSULTER_TABLEAU_BORD",
             "DEMANDER_RECOLTE",
             "SIGNALER_ALERTE"
     )),
@@ -31,12 +30,10 @@ public enum Role {
 
     CHEF_EQUIPE("Chef d'équipe", List.of(
             "CONSULTER_TOUS_VERGERS",
-            "CONSULTER_TABLEAU_BORD",
             "GERER_TOURNEES"
     )),
 
     RESPONSABLE_LOGISTIQUE("Responsable logistique", List.of(
-            "CONSULTER_TABLEAU_BORD",
             "GERER_LOGISTIQUE"
     )),
 
@@ -59,5 +56,11 @@ public enum Role {
 
     public List<String> getDefaultDroits() {
         return defaultDroits;
+    }
+
+    public boolean canAccessDashboard() {
+        return this == ADMINISTRATEUR
+                || this == RESPONSABLE_COLLECTE
+                || this == RESPONSABLE_PRESSOIR;
     }
 }

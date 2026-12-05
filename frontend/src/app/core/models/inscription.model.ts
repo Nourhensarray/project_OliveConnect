@@ -1,5 +1,13 @@
 export type StatutInscription = 'EN_ATTENTE' | 'VALIDEE' | 'REFUSEE';
 
+export interface DemandeInscriptionCreatePayload {
+  nom: string;
+  prenom: string;
+  email: string;
+  telephone?: string;
+  adresseVerger: string;
+}
+
 export interface DemandeInscription {
   id: string;
   nom: string;

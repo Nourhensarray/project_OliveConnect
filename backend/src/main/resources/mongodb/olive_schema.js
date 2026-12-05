@@ -1,6 +1,6 @@
 // =====================================================================
 // OliveConnect : schéma MongoDB (21 collections, validateurs, index)
-// Usage :  mongosh "mongodb://localhost:27017/olive" --file olive_schema.js
+// Usage test : mongosh "mongodb://localhost:27017/oliveconnect_test" --file olive_schema.js
 // Le script est rejouable : il crée les collections absentes et met à jour
 // le validateur des collections existantes (collMod). Les index existants
 // identiques sont ignorés par MongoDB.
@@ -145,14 +145,15 @@ const SCHEMAS = {
 
   mesures_meteo: valid(obj(["dateMesure", "position", "temperature", "pluviometrie", "prevision"], {
     dateMesure: D, position: POINT, temperature: { bsonType: "number" },
-    pluviometrie: NN, vitesseVent: NN, prevision: B
+    pluviometrie: NN, vitesseVent: NN, prevision: B,
+    source: E("SAISIE_MANUELLE", "CAPTEUR")
   })),
 
   alertes: valid(obj(
     ["type", "position", "urgente", "statut", "dateSignalement", "agriculteurId", "verger"], {
-    type: E(...TYPE_ALERTE), description: S, position: POINT, photoUrl: S, urgente: B,
+    type: E(...TYPE_ALERTE), description: S, position: POINT, photoUrl: S, urgente: B, clientRequestId: S,
     statut: E(...STATUT_ALERTE),
-    dateSignalement: D, datePriseEnCharge: D, dateTraitement: D, dateCloture: D,
+    dateSignalement: D, datePriseEnCharge: D, dateTraitement: D, dateCloture: D, clientRequestId: S,
     agriculteurId: ID, verger: REF_VERGER,
     traiteParId: ID               // «RC» traite
   })),
@@ -264,7 +265,7 @@ const SCHEMAS = {
   // --- import des données externes ------------------------------------
   parametres_import: valid(obj(["entiteCible", "periodicite", "actif", "configureParId"], {
     entiteCible: E(...ENTITE_CIBLE),   // TypeSource est dérivé : pas stocké
-    periodicite: S,                    // expression cron
+    periodicite: S, fichier: S,         // expression cron et fichier côté serveur
     actif: B, derniereExecution: D, configureParId: ID
   })),
 
@@ -286,7 +287,10 @@ const partielString = champ => ({ partialFilterExpression: { [champ]: { $type: "
 const partielId     = champ => ({ partialFilterExpression: { [champ]: { $type: "objectId" } } });
 
 const INDEXES = {
-  roles: [], droits: [], parametres_import: [],       // petites tables : _id suffit
+  roles: [], droits: [],
+  parametres_import: [
+    [ { entiteCible: 1 }, { unique: true }, "une configuration par cible d'import" ]
+  ],
 
   utilisateurs: [
     [ { email: 1 }, { unique: true }, "Q16 connexion" ],
@@ -302,6 +306,8 @@ const INDEXES = {
   vergers: [
     [ { code: 1 }, { unique: true, name: "code_1" }, "Q13 clé d'import" ],
     [ { agriculteurId: 1 }, {}, "Q3 mes vergers (RG4)" ],
+    [ { agriculteurId: 1, actif: 1, _id: 1 }, {}, "Q1 pages de carte agriculteur" ],
+    [ { actif: 1, _id: 1 }, {}, "Q1 pages de carte responsable collecte" ],
     [ { localisation: "2dsphere" }, {}, "Q1 carte : vergers d'une zone" ],
     [ { "statut.valeur": 1, "parcelles.variete._id": 1 }, {}, "Q2 filtres de la carte" ],
     [ { "parcelles.code": 1 }, { unique: true, name: "parcelles.code_1", ...partielString("parcelles.code") },
@@ -316,6 +322,8 @@ const INDEXES = {
   alertes: [
     [ { statut: 1, urgente: -1, dateSignalement: -1 }, {}, "Q4 alertes ouvertes" ],
     [ { agriculteurId: 1, dateSignalement: -1 }, {}, "Q4 mes alertes (RG4)" ],
+    [ { agriculteurId: 1, clientRequestId: 1 },
+      { unique: true, ...partielString("clientRequestId") }, "idempotence du signalement hors ligne" ],
     [ { position: "2dsphere" }, {}, "Q5 alertes autour d'un point" ]
   ],
   demandes_recolte: [
@@ -354,7 +362,8 @@ const INDEXES = {
   ],
   receptions_pressoir: [
     [ { tourneeId: 1 }, {}, "Q14 réceptions d'une tournée" ],
-    [ { "pressoir._id": 1, dateReception: -1 }, {}, "Q15 réceptions par pressoir" ]
+    [ { "pressoir._id": 1, dateReception: -1 }, {}, "Q15 réceptions par pressoir" ],
+    [ { dateReception: 1, "benne._id": 1 }, {}, "F5 taux de remplissage sur la période" ]
   ],
   indicateurs: [
     [ { type: 1, periodeDebut: -1 }, {}, "Q15 tableau de bord par type" ],
@@ -379,6 +388,21 @@ for (const [nom, validator] of Object.entries(SCHEMAS)) {
 }
 let nbIndex = 0;
 for (const [nom, liste] of Object.entries(INDEXES)) {
-  for (const [cles, options] of liste) { db.getCollection(nom).createIndex(cles, options || {}); nbIndex++; }
+  const collection = db.getCollection(nom);
+  const existingIndexes = collection.getIndexes();
+  for (const [cles, options] of liste) {
+    const equivalent = existingIndexes.find(index =>
+      EJSON.stringify(index.key) === EJSON.stringify(cles)
+      && Boolean(index.unique) === Boolean((options || {}).unique)
+      && EJSON.stringify(index.partialFilterExpression || {})
+        === EJSON.stringify((options || {}).partialFilterExpression || {})
+    );
+    if (equivalent) {
+      print(`Index déjà présent, conservé: ${nom}.${equivalent.name}`);
+      continue;
+    }
+    collection.createIndex(cles, options || {});
+    nbIndex++;
+  }
 }
 print(`OliveConnect : ${Object.keys(SCHEMAS).length} collections, ${nbIndex} index (hors _id).`);

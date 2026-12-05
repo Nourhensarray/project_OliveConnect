@@ -89,10 +89,20 @@ public class RoleService {
                     } catch (IllegalArgumentException ignored) {
                         userCount = 0L;
                     }
+                    List<String> droits = config.getDroits();
+                    try {
+                        if (!Role.valueOf(config.getNom()).canAccessDashboard()) {
+                            droits = droits.stream()
+                                    .filter(droit -> !"CONSULTER_TABLEAU_BORD".equals(droit))
+                                    .toList();
+                        }
+                    } catch (IllegalArgumentException ignored) {
+                        // Un rôle inconnu ne reçoit pas de droits fonctionnels spécifiques.
+                    }
                     return new RoleConfigResponse(
                             config.getNom(),
                             config.getLibelle(),
-                            config.getDroits(),
+                            droits,
                             userCount
                     );
                 })
@@ -115,6 +125,14 @@ public class RoleService {
                         HttpStatus.BAD_REQUEST, "Droit introuvable en base : " + code);
             }
             sanitizedDroits.add(code);
+        }
+
+        try {
+            if (!Role.valueOf(roleName).canAccessDashboard()) {
+                sanitizedDroits.remove("CONSULTER_TABLEAU_BORD");
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Le contrôleur ne propose que les rôles connus.
         }
 
         if (Role.ADMINISTRATEUR.name().equals(roleName)) {

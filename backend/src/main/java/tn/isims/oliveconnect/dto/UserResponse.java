@@ -14,5 +14,6 @@ public record UserResponse(
         String roleLibelle,
         boolean actif,
         Instant dateCreation,
-        AdhesionDto adhesion
+        AdhesionDto adhesion,
+        String pressoirId
 ) {}

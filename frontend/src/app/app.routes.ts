@@ -7,7 +7,20 @@ import { LoginComponent } from './features/login/login.component';
 import { UnauthorizedComponent } from './features/unauthorized/unauthorized.component';
 
 export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing.component').then((m) => m.LandingComponent),
+  },
   { path: 'login', component: LoginComponent },
+  {
+    path: 'demande-inscription',
+    loadComponent: () => import('./features/inscription-publique/inscription-publique.component').then((m) => m.InscriptionPubliqueComponent),
+  },
+  {
+    path: 'carte-publique',
+    loadComponent: () => import('./features/carte/carte-publique.component').then((m) => m.CartePubliqueComponent),
+  },
   {
     path: '',
     component: ShellComponent,
@@ -17,7 +30,7 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         canActivate: [roleGuard],
-        data: { roles: ['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE'] },
+        data: { roles: ['ADMINISTRATEUR', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR'] },
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then(
             (m) => m.DashboardComponent,
@@ -139,6 +152,24 @@ export const routes: Routes = [
           import('./features/roles/roles.component').then(
             (m) => m.RolesComponent,
           ),
+      },
+      {
+        path: 'admin/imports',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRATEUR', 'RESPONSABLE_LOGISTIQUE'] },
+        loadComponent: () => import('./features/imports.component').then((m) => m.ImportsComponent),
+      },
+      {
+        path: 'admin/supervision',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRATEUR'] },
+        loadComponent: () => import('./features/supervision.component').then((m) => m.SupervisionComponent),
+      },
+      {
+        path: 'pressoir/capacites',
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE_PRESSOIR'] },
+        loadComponent: () => import('./features/capacites-pressoir.component').then((m) => m.CapacitesPressoirComponent),
       },
       {
         path: 'profile',

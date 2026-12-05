@@ -19,6 +19,7 @@ import org.springframework.data.mongodb.core.aggregation.ArithmeticOperators;
 import org.springframework.data.mongodb.core.aggregation.ComparisonOperators;
 import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import tn.isims.oliveconnect.dto.DelaiCollecteKpi;
@@ -58,13 +59,18 @@ public class PerformanceService {
         boolean scopedByFarmer = !userDetails.getDroits().contains("CONSULTER_TOUS_VERGERS")
                 && userDetails.getDroits().contains("CONSULTER_SES_VERGERS");
         String farmerScopeId = scopedByFarmer ? userDetails.getUser().getId() : null;
+        boolean scopedByPressoir = userDetails.getUser().getRole() == tn.isims.oliveconnect.entity.Role.RESPONSABLE_PRESSOIR;
+        ObjectId pressoirScopeId = scopedByPressoir ? userDetails.getUser().getPressoirId() : null;
+        List<ObjectId> tourneeScopeIds = scopedByPressoir
+                ? findTourneeIdsForPressoir(pressoirScopeId)
+                : null;
 
         List<RendementVergerKpi> rendements = aggregateRendementParVerger(
-                effectiveStart, effectiveEnd, farmerScopeId);
+                effectiveStart, effectiveEnd, farmerScopeId, tourneeScopeIds);
         List<DelaiCollecteKpi> delais = aggregateDelaisCollecte(
-                effectiveStart, effectiveEnd, farmerScopeId);
+                effectiveStart, effectiveEnd, farmerScopeId, tourneeScopeIds);
         List<TauxRemplissageBenneKpi> remplissages = aggregateTauxRemplissageBennes(
-                effectiveStart, effectiveEnd);
+                effectiveStart, effectiveEnd, pressoirScopeId);
 
         long totalCollectes = rendements.stream().mapToLong(RendementVergerKpi::nbCollectes).sum();
         double totalRecolte = rendements.stream().mapToDouble(RendementVergerKpi::quantiteRecolteeKg).sum();
@@ -83,18 +89,16 @@ public class PerformanceService {
                 : 0.0;
 
         long totalReceptions = remplissages.stream().mapToLong(TauxRemplissageBenneKpi::nbReceptions).sum();
-        double poidsTotalBennes = remplissages.stream()
-                .mapToDouble(TauxRemplissageBenneKpi::poidsNetTotalKg).sum();
-        double capaciteTotaleBennes = remplissages.stream()
-                .mapToDouble(TauxRemplissageBenneKpi::capaciteTotaleKg).sum();
-        double tauxRemplissageGlobal = capaciteTotaleBennes > 0
-                ? round2(poidsTotalBennes * 100.0 / capaciteTotaleBennes)
+        double tauxRemplissageGlobal = remplissages.stream().mapToLong(TauxRemplissageBenneKpi::nbReceptions).sum() > 0
+                ? round2(remplissages.stream().mapToDouble(kpi -> kpi.tauxRemplissageMoyenPct() * kpi.nbReceptions()).sum()
+                        / remplissages.stream().mapToLong(TauxRemplissageBenneKpi::nbReceptions).sum())
                 : 0.0;
 
         return new PerformanceDashboardResponse(
                 effectiveStart,
                 effectiveEnd,
                 scopedByFarmer,
+                scopedByPressoir,
                 totalCollectes,
                 round2(totalRecolte),
                 rendementMoyen,
@@ -153,9 +157,10 @@ public class PerformanceService {
     private List<RendementVergerKpi> aggregateRendementParVerger(
             Instant dateDebut,
             Instant dateFin,
-            String farmerScopeId) {
+            String farmerScopeId,
+            List<ObjectId> tourneeScopeIds) {
 
-        Criteria criteria = buildCollecteCriteria(dateDebut, dateFin, farmerScopeId);
+        Criteria criteria = buildCollecteCriteria(dateDebut, dateFin, farmerScopeId, tourneeScopeIds);
 
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(criteria),
@@ -210,9 +215,10 @@ public class PerformanceService {
     private List<DelaiCollecteKpi> aggregateDelaisCollecte(
             Instant dateDebut,
             Instant dateFin,
-            String farmerScopeId) {
+            String farmerScopeId,
+            List<ObjectId> tourneeScopeIds) {
 
-        Criteria criteria = buildCollecteCriteria(dateDebut, dateFin, farmerScopeId)
+        Criteria criteria = buildCollecteCriteria(dateDebut, dateFin, farmerScopeId, tourneeScopeIds)
                 .and("dateReelle").ne(null);
 
         AggregationOperation projectOp = Aggregation.project()
@@ -269,19 +275,25 @@ public class PerformanceService {
 
     private List<TauxRemplissageBenneKpi> aggregateTauxRemplissageBennes(
             Instant dateDebut,
-            Instant dateFin) {
+            Instant dateFin,
+            ObjectId pressoirScopeId) {
 
         Criteria criteria = Criteria.where("dateReception")
                 .gte(Date.from(dateDebut))
                 .lte(Date.from(dateFin))
                 .and("benne._id").ne(null)
-                .and("benne.capaciteMax").gt(0);
+                .and("benne.capaciteMax").gt(0)
+                .and("tauxRemplissage").ne(null);
+        if (pressoirScopeId != null) {
+            criteria = criteria.and("pressoir._id").is(pressoirScopeId);
+        }
 
         AggregationOperation projectOp = Aggregation.project()
                 .and("benne._id").as("benneId")
                 .and("benne.code").as("benneCode")
                 .and("benne.capaciteMax").as("capaciteMax")
-                .and("poidsNet").as("poidsNet");
+                .and("poidsNet").as("poidsNet")
+                .and("tauxRemplissage").as("tauxRemplissage");
 
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(criteria),
@@ -291,7 +303,8 @@ public class PerformanceService {
                         .first("capaciteMax").as("capaciteMaxKg")
                         .sum("capaciteMax").as("capaciteTotaleKg")
                         .count().as("nbReceptions")
-                        .sum("poidsNet").as("poidsNetTotalKg"),
+                        .sum("poidsNet").as("poidsNetTotalKg")
+                        .avg("tauxRemplissage").as("tauxRemplissageMoyen"),
                 Aggregation.sort(Sort.Direction.DESC, "poidsNetTotalKg")
         );
 
@@ -302,9 +315,7 @@ public class PerformanceService {
         for (Document doc : results.getMappedResults()) {
             double capaciteTotale = toDouble(doc.get("capaciteTotaleKg"));
             double poidsNetTotal = toDouble(doc.get("poidsNetTotalKg"));
-            double tauxRemplissage = capaciteTotale > 0
-                    ? round2(poidsNetTotal * 100.0 / capaciteTotale)
-                    : 0.0;
+            double tauxRemplissage = toDouble(doc.get("tauxRemplissageMoyen")) * 100.0;
             list.add(new TauxRemplissageBenneKpi(
                     extractId(doc.get("_id")),
                     doc.getString("benneCode"),
@@ -322,14 +333,30 @@ public class PerformanceService {
     private Criteria buildCollecteCriteria(
             Instant dateDebut,
             Instant dateFin,
-            String farmerScopeId) {
+            String farmerScopeId,
+            List<ObjectId> tourneeScopeIds) {
         Criteria criteria = Criteria.where("statut").is("TERMINEE")
                 .and("datePrevue").gte(Date.from(dateDebut)).lte(Date.from(dateFin));
         if (farmerScopeId != null && !farmerScopeId.isBlank()) {
             criteria = criteria.and("agriculteurId").is(
                     isValidObjectId(farmerScopeId) ? new ObjectId(farmerScopeId) : farmerScopeId);
         }
+        if (tourneeScopeIds != null) {
+            criteria = criteria.and("tourneeId").in(tourneeScopeIds);
+        }
         return criteria;
+    }
+
+    private List<ObjectId> findTourneeIdsForPressoir(ObjectId pressoirId) {
+        if (pressoirId == null) {
+            return List.of();
+        }
+        Query query = Query.query(Criteria.where("pressoir._id").is(pressoirId));
+        return mongoTemplate.find(query, Document.class, "tournees").stream()
+                .map(document -> document.get("_id"))
+                .filter(ObjectId.class::isInstance)
+                .map(ObjectId.class::cast)
+                .toList();
     }
 
     private static boolean isValidObjectId(String value) {

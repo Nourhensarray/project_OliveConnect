@@ -1,13 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -47,8 +47,15 @@ export class LoginComponent {
       error: (err) => {
         this.loading.set(false);
         const message =
+          err?.error?.detail ??
           err?.error?.message ??
-          'Connexion impossible. Vérifiez vos identifiants ou la disponibilité du serveur.';
+          (err?.status === 0
+            ? 'Serveur indisponible. Vérifiez que le backend fonctionne sur le port 8081.'
+            : err?.status === 401
+              ? 'Adresse email ou mot de passe incorrect.'
+              : err?.status === 403
+                ? 'Ce compte est désactivé. Contactez un administrateur.'
+                : 'Connexion impossible. Réessayez ou vérifiez la disponibilité du serveur.');
         this.errorMessage.set(message);
       },
     });

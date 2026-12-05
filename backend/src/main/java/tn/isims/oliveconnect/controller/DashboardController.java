@@ -21,7 +21,7 @@ public class DashboardController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('CONSULTER_TABLEAU_BORD')")
+    @PreAuthorize("hasAnyRole('ADMINISTRATEUR', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR') and hasAuthority('CONSULTER_TABLEAU_BORD')")
     public DashboardResponse getDashboard(@AuthenticationPrincipal CustomUserDetails userDetails) {
         return dashboardService.getDashboard(userDetails);
     }

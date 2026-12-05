@@ -1,6 +1,6 @@
 <div class="page-header">
   <div>
-    <h1>Tableau de bord & Performances (F5)</h1>
+    <h1>Tableau de bord & Performances</h1>
     <p>Indicateurs calculés par agrégation MongoDB et synthèse des droits selon votre rôle.</p>
   </div>
   @if (authService.isAdmin()) {
@@ -25,6 +25,8 @@
         <strong>Filtre d'agrégation des performances</strong>
         @if (p.donneesScopedParAgriculteur) {
           <span class="badge badge-gold">Périmètre : vos vergers autorisés</span>
+        } @else if (p.donneesScopedParPressoir) {
+          <span class="badge badge-gold">Périmètre : votre pressoir</span>
         } @else {
           <span class="badge badge-role">Périmètre : exploitation globale</span>
         }

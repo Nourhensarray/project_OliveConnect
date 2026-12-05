@@ -1,0 +1,153 @@
+<div class="landing-page">
+  <header class="site-header">
+    <a class="brand" routerLink="/" aria-label="Zaytouna, accueil">
+      <img class="brand-mark" src="/images/zaytouna-logo.jpg" alt="" />
+      <span class="brand-copy"><span class="brand-name">Zaytouna</span><span class="brand-subtitle">La filière, en mouvement</span></span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a href="#mission">Notre mission</a>
+      <a href="#solutions">La plateforme</a>
+      <a href="#carte">Carte des vergers</a>
+    </nav>
+
+    <div class="header-actions">
+      <a class="login-link" routerLink="/login">Connexion</a>
+      <a class="button button-outline" routerLink="/demande-inscription">Demander un accès</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Une filière, des acteurs, un même espace</p>
+        <h1 id="hero-title">La filière oléicole,<br><em>mieux connectée.</em></h1>
+        <p class="hero-description">Gérez vos vergers et coordonnez les récoltes, les alertes et les équipes au même endroit.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" routerLink="/demande-inscription">Rejoindre Zaytouna <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="#carte">Explorer les vergers <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-note"><span class="note-line" aria-hidden="true"></span> Pensé pour les réalités de la récolte en Tunisie</div>
+      </div>
+
+      <div class="hero-signature"><span class="signature-rule"></span> Du verger au pressoir, chaque étape compte.</div>
+    </section>
+
+    <section class="mission section-wrap" id="mission" aria-labelledby="mission-title">
+      <div class="section-kicker">Notre mission <span></span></div>
+      <div class="mission-content">
+        <h2 id="mission-title">Une récolte bien menée commence par une bonne coordination.</h2>
+        <div class="mission-copy">
+          <p>Zaytouna rassemble les informations utiles à la filière oléicole pour faciliter le suivi du terrain et le travail entre les équipes.</p>
+          <p>Chaque acteur dispose d’un espace adapté à son rôle, de l’agriculteur aux équipes de collecte et du pressoir.</p>
+        </div>
+      </div>
+      <div class="mission-rule"></div>
+    </section>
+
+    <section class="solutions section-wrap" id="solutions" aria-labelledby="solutions-title">
+      <div class="solutions-heading">
+        <div>
+          <div class="section-kicker">Un espace partagé <span></span></div>
+          <h2 id="solutions-title">Les outils pour suivre le rythme de la saison.</h2>
+        </div>
+        <p>Des fonctionnalités utiles au quotidien, réunies sur une même plateforme.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card feature-card-highlight">
+          <span class="feature-number">01</span>
+          <span class="feature-symbol" aria-hidden="true">⌖</span>
+          <h3>Voir les vergers</h3>
+          <p>Consultez les vergers sur une carte et repérez leur statut et les variétés renseignées.</p>
+          <a routerLink="/carte-publique" aria-label="Consulter la carte publique des vergers">Voir la carte <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="feature-card">
+          <span class="feature-number">02</span>
+          <span class="feature-symbol" aria-hidden="true">◉</span>
+          <h3>Suivre les alertes</h3>
+          <p>Signalez un besoin sur le terrain et suivez son traitement par les équipes concernées.</p>
+          <span class="feature-footnote">Un suivi selon votre rôle</span>
+        </article>
+        <article class="feature-card">
+          <span class="feature-number">03</span>
+          <span class="feature-symbol" aria-hidden="true">↗</span>
+          <h3>Coordonner les récoltes</h3>
+          <p>Retrouvez les demandes, les collectes et les tournées dans les espaces dédiés.</p>
+          <span class="feature-footnote">Du champ aux équipes</span>
+        </article>
+        <article class="feature-card">
+          <span class="feature-number">04</span>
+          <span class="feature-symbol" aria-hidden="true">▤</span>
+          <h3>Garder une vue d’ensemble</h3>
+          <p>Consultez les informations et indicateurs disponibles pour votre activité.</p>
+          <span class="feature-footnote">Des données au même endroit</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="map-section" id="carte" aria-labelledby="map-title">
+      <div class="section-wrap map-inner">
+        <div class="map-heading">
+          <div>
+            <div class="section-kicker">Le territoire oléicole <span></span></div>
+            <h2 id="map-title">Les vergers, sur la carte.</h2>
+          </div>
+          <p>Explorez les informations publiques disponibles par statut et par variété.</p>
+        </div>
+        @defer (on viewport) {
+          <app-carte-publique [embedded]="true" [preview]="true" />
+        } @placeholder {
+          <div class="map-placeholder">
+            <span class="map-placeholder-icon" aria-hidden="true">⌖</span>
+            <p>La carte interactive se charge à son arrivée à l’écran.</p>
+            <a class="button button-primary" routerLink="/carte-publique">Ouvrir la carte des vergers <span aria-hidden="true">↗</span></a>
+          </div>
+        } @loading (minimum 200ms) {
+          <div class="map-placeholder" aria-live="polite">Chargement de la carte…</div>
+        }
+        <div class="map-cta"><a class="button button-primary" routerLink="/carte-publique">Ouvrir la carte complète <span aria-hidden="true">↗</span></a></div>
+      </div>
+    </section>
+
+    <section class="join-section section-wrap" aria-labelledby="join-title">
+      <div class="join-panel">
+        <div class="join-copy">
+          <div class="section-kicker">À vos côtés sur le terrain <span></span></div>
+          <h2 id="join-title">Prêt à rejoindre Zaytouna&nbsp;?</h2>
+          <p>Demandez la création de votre accès pour découvrir un espace adapté à votre activité.</p>
+        </div>
+        <div class="join-actions">
+          <a class="button button-light" routerLink="/demande-inscription">Demander un accès <span aria-hidden="true">→</span></a>
+          <a class="join-login" routerLink="/login">Déjà un compte ? Se connecter</a>
+        </div>
+        <span class="join-leaf join-leaf-one" aria-hidden="true">✳</span>
+        <span class="join-leaf join-leaf-two" aria-hidden="true">✳</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div class="footer-brand-block">
+        <a class="brand footer-brand" routerLink="/" aria-label="Zaytouna, accueil">
+          <img class="brand-mark" src="/images/zaytouna-logo.jpg" alt="" />
+          <span class="brand-copy"><span class="brand-name">Zaytouna</span><span class="brand-subtitle">La filière, en mouvement</span></span>
+        </a>
+        <p>Les acteurs de l’oléiculture réunis autour d’une même saison.</p>
+      </div>
+      <div class="footer-column">
+        <h2>Découvrir</h2>
+        <a href="#mission">Notre mission</a>
+        <a href="#solutions">La plateforme</a>
+        <a href="#carte">Carte des vergers</a>
+      </div>
+      <div class="footer-column">
+        <h2>Votre espace</h2>
+        <a routerLink="/login">Se connecter</a>
+        <a routerLink="/demande-inscription">Demander un accès</a>
+      </div>
+    </div>
+    <div class="footer-bottom"><span>© Zaytouna</span><span>Au service de la filière oléicole</span></div>
+  </footer>
+</div>
