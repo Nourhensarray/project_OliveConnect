@@ -6,6 +6,7 @@ export type StatutAlerte = 'NOUVELLE' | 'EN_TRAITEMENT' | 'TRAITEE' | 'CLOTUREE'
 
 export interface AlerteCreateRequest {
   vergerId: string;
+  clientRequestId: string;
   type: TypeAlerte;
   description?: string;
   position?: LocalisationDto;

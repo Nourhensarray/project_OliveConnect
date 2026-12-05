@@ -1,18 +1,19 @@
 <div class="shell">
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-badge">OC</div>
-      <div>
-        <div class="brand-title">OliveConnect</div>
-        <div class="brand-sub">Gestion des accès</div>
+      <img class="brand-badge" src="/images/zaytouna-logo.jpg" alt="" />
+      <div class="brand-copy">
+        <div class="brand-title">Zaytouna</div>
+        <div class="brand-sub">Espace de travail</div>
       </div>
     </div>
 
-    <nav class="nav-list">
+    <nav class="nav-list" aria-label="Navigation de votre espace">
       @for (item of navItems(); track item.route) {
         <a
           [routerLink]="item.route"
           routerLinkActive="active"
+          ariaCurrentWhenActive="page"
           class="nav-item"
         >
           {{ item.label }}
@@ -38,11 +39,13 @@
     <header class="topbar">
       <div class="topbar-info">
         @if (authService.currentUser(); as user) {
-          <span>Connecté en tant que <strong>{{ user.roleLibelle }}</strong></span>
+          <span class="topbar-greeting">Bonjour, <strong>{{ user.prenom }}</strong></span>
+          <span class="topbar-role">{{ user.roleLibelle }}</span>
         }
       </div>
       <div class="topbar-rights">
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleNotifications()">
+        <button type="button" class="btn btn-secondary btn-sm notification-button" (click)="toggleNotifications()" [attr.aria-expanded]="showNotifications()" aria-controls="notifications-panel">
+          <span class="notification-dot" aria-hidden="true"></span>
           Notifications ({{ unreadCount() }})
         </button>
         <span class="badge badge-gold">
@@ -52,7 +55,7 @@
     </header>
 
     @if (showNotifications()) {
-      <section class="notif-drawer">
+      <section class="notif-drawer" id="notifications-panel" aria-label="Notifications">
         @if (notifications().length === 0) {
           <p class="notif-empty">Aucune notification.</p>
         } @else {

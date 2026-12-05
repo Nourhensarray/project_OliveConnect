@@ -33,6 +33,7 @@ export interface User {
   telephone?: string;
   role: RoleName;
   roleLibelle: string;
+  pressoirId?: string | null;
   actif: boolean;
   dateCreation?: string;
   adhesion?: Adhesion | null;
@@ -57,6 +58,7 @@ export interface RegisterRequest {
   password: string;
   telephone?: string;
   role: RoleName;
+  pressoirId?: string;
   numeroAdherent?: string;
   adresse?: string;
 }
@@ -67,6 +69,7 @@ export interface UpdateUserRequest {
   email?: string;
   telephone?: string;
   role: RoleName;
+  pressoirId?: string;
   numeroAdherent?: string;
   adresse?: string;
 }
@@ -167,6 +170,7 @@ export interface PerformanceDashboardData {
   dateDebut: string;
   dateFin: string;
   donneesScopedParAgriculteur: boolean;
+  donneesScopedParPressoir: boolean;
   totalCollectesTerminees: number;
   totalQuantiteRecolteeKg: number;
   rendementMoyenKgParHa: number;

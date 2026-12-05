@@ -77,6 +77,20 @@ export class TraiterAlertesComponent implements OnInit {
     });
   }
 
+  marquerTraitee(a: AlerteResponse): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.alerteService.marquerTraitee(a.id).subscribe({
+      next: (updated) => {
+        this.alertes.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+        this.successMessage.set(`Alerte ${updated.type} marquee comme traitee.`);
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.message || 'Impossible de marquer cette alerte comme traitee.');
+      },
+    });
+  }
+
   cloturer(a: AlerteResponse): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);

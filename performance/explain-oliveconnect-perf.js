@@ -1,0 +1,11 @@
+if (db.getName() !== "oliveconnect_perf") throw new Error("Utiliser oliveconnect_perf uniquement.");
+const variety = db.varietes.findOne({ code: "PERF-CHE" });
+print("Carte publique filtrée statut + variété");
+printjson(db.vergers.find({ actif: true, "statut.valeur": "MATURE", "parcelles.variete._id": variety._id, localisation: { $exists: true } }, { localisation: 1 }).explain("executionStats"));
+print("Première page de carte connectée (500 vergers)");
+const farmer = db.utilisateurs.findOne({ email: "agriculteur@oliveconnect.tn" });
+printjson(db.vergers.find({ agriculteurId: farmer._id, actif: true }).sort({ _id: 1 }).limit(500).explain("executionStats"));
+print("Derniers relevés de maturité pour les vergers perf");
+printjson(db.releves_maturite.find({ vergerId: ObjectId("000000000000000000000001") }).sort({ dateReleve: -1 }).limit(10).explain("executionStats"));
+print("Mesures météo proches (10 km)");
+printjson(db.mesures_meteo.find({ position: { $nearSphere: { $geometry: { type: "Point", coordinates: [10.76, 34.74] }, $maxDistance: 10000 } } }).explain("executionStats"));

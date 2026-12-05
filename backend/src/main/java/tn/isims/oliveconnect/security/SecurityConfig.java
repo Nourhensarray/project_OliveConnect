@@ -56,10 +56,11 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/login", "/error").permitAll()
-                .requestMatchers("/api/users/**", "/api/inscriptions/**", "/api/roles/**", "/api/droits/**")
+                .requestMatchers(HttpMethod.POST, "/api/inscriptions").permitAll()
+                .requestMatchers("/api/users/**", "/api/roles/**", "/api/droits/**", "/api/inscriptions/**")
                     .hasRole("ADMINISTRATEUR")
                 .requestMatchers("/api/dashboard/**", "/api/performances/**")
-                    .hasAnyRole("ADMINISTRATEUR", "RESPONSABLE_COLLECTE")
+                    .hasAuthority("CONSULTER_TABLEAU_BORD")
                 .requestMatchers("/api/vergers/**")
                     .hasAnyAuthority("CONSULTER_TOUS_VERGERS", "CONSULTER_SES_VERGERS")
                 .anyRequest().authenticated()

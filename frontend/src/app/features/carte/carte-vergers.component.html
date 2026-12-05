@@ -2,7 +2,7 @@
   <header class="hero">
     <span class="badge">Cartographie</span>
     <h1>Carte detaillee des vergers &amp; alertes</h1>
-    <p>Visualisez la localisation, la maturite des vergers et les alertes actives sur le terrain.</p>
+    <p>Visualisez la localisation, le dernier niveau de maturite et les alertes actives sur le terrain.</p>
   </header>
 
   @if (errorMessage(); as error) {
@@ -10,10 +10,9 @@
   }
 
   <div class="legend">
-    <span class="leg"><i class="dot non-mur"></i> Non mur</span>
-    <span class="leg"><i class="dot mature"></i> Mature</span>
-    <span class="leg"><i class="dot en-recolte"></i> En recolte</span>
-    <span class="leg"><i class="dot recolte"></i> Recolte</span>
+    <span class="leg"><i class="dot" style="background:#b4be5a"></i> Maturite faible</span>
+    <span class="leg"><i class="dot" style="background:#ea5019"></i> Maturite forte</span>
+    <span class="leg"><i class="dot non-mur"></i> Sans releve</span>
     <span class="leg"><i class="dot alerte"></i> Alerte active</span>
   </div>
 
@@ -23,7 +22,7 @@
     </div>
 
     <aside class="side-card">
-      <h2>Vergers ({{ vergers().length }})</h2>
+      <h2>Vergers ({{ vergers().length }}{{ chargementCarte() ? ' · chargement…' : '' }})</h2>
       <ul class="verger-list">
         @for (v of vergers(); track v.id) {
           <li
@@ -36,10 +35,10 @@
               <span class="pill">{{ v.statut?.valeur || 'NON_MUR' }}</span>
             </div>
             <div class="sub">{{ v.nom }} · {{ v.superficie }} ha · {{ v.nbArbres }} arbres</div>
-            @if (v.parcelles.length > 0) {
+            @if (v.varietes.length > 0) {
               <div class="chips">
-                @for (p of v.parcelles; track p.code) {
-                  <span class="chip">{{ p.code }} ({{ p.variete.nom }})</span>
+                @for (variete of v.varietes; track variete) {
+                  <span class="chip">{{ variete }}</span>
                 }
               </div>
             }
@@ -48,4 +47,24 @@
       </ul>
     </aside>
   </div>
+
+  <section class="side-card nearby-card">
+    <h2>Autour du centre de la carte</h2>
+    <label>Rayon (km)
+      <input type="number" min="1" max="100" [value]="rayonKm()" (input)="rayonKm.set(+$any($event.target).value)" />
+    </label>
+    <button type="button" (click)="chargerEnvirons()">Charger météo et alertes proches</button>
+    <div class="nearby-columns">
+      <div><h3>Météo récente ({{ environs().meteo.length }})</h3>
+        @for (m of environs().meteo; track m.dateMesure) {
+          <p>{{ m.dateMesure | date:'dd/MM HH:mm' }} · {{ m.temperature ?? '—' }} °C · pluie {{ m.pluviometrie ?? '—' }} mm</p>
+        } @empty { <p>Aucune mesure à proximité.</p> }
+      </div>
+      <div><h3>Alertes proches ({{ environs().alertes.length }})</h3>
+        @for (a of environs().alertes; track $index) {
+          <p>{{ a.type }} · {{ a.statut }} · {{ a.dateSignalement | date:'dd/MM HH:mm' }}</p>
+        } @empty { <p>Aucune alerte à proximité.</p> }
+      </div>
+    </div>
+  </section>
 </main>

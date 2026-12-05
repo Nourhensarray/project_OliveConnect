@@ -27,7 +27,7 @@ public class PerformanceController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('CONSULTER_TABLEAU_BORD')")
+    @PreAuthorize("hasAnyRole('ADMINISTRATEUR', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR') and hasAuthority('CONSULTER_TABLEAU_BORD')")
     public PerformanceDashboardResponse getPerformances(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant dateDebut,

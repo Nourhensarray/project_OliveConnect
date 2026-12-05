@@ -1,8 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { CarteEnvironsResponse, VergerCartePublique } from '../models/carte.model';
 import {
   VarieteResponse,
+  VergerCarteResponse,
   VergerResponse,
   VergerSaveRequest,
 } from '../models/verger.model';
@@ -43,7 +45,23 @@ export class VergerService {
     return this.http.get<VarieteResponse[]>(this.varietesUrl);
   }
 
-  listerVergersPourCarte(): Observable<VergerResponse[]> {
-    return this.http.get<VergerResponse[]>(`${this.vergersUrl}/carte`);
+  listerVergersPourCarte(page = 0, size = 500): Observable<VergerCarteResponse[]> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<VergerCarteResponse[]>(`${this.vergersUrl}/carte`, { params });
+  }
+
+  listerPositionsCartePublique(statut?: string, variete?: string): Observable<VergerCartePublique[]> {
+    let params = new HttpParams();
+    if (statut) params = params.set('statut', statut);
+    if (variete?.trim()) params = params.set('variete', variete.trim());
+    return this.http.get<VergerCartePublique[]>(`${this.vergersUrl}/carte/publique`, { params });
+  }
+
+  listerEnvirons(latitude: number, longitude: number, rayonKm: number): Observable<CarteEnvironsResponse> {
+    const params = new HttpParams()
+      .set('latitude', latitude)
+      .set('longitude', longitude)
+      .set('rayonKm', rayonKm);
+    return this.http.get<CarteEnvironsResponse>(`${this.vergersUrl}/carte/environs`, { params });
   }
 }

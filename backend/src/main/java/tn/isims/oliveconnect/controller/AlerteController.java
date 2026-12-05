@@ -59,6 +59,12 @@ public class AlerteController {
         return ResponseEntity.status(HttpStatus.CREATED).body(alerteService.genererCollecteUrgente(id));
     }
 
+    @PatchMapping("/{id}/traiter")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_COLLECTE', 'RESPONSABLE_COLLECTE')")
+    public ResponseEntity<AlerteResponse> marquerTraitee(@PathVariable String id) {
+        return ResponseEntity.ok(alerteService.marquerTraitee(id));
+    }
+
     @PatchMapping("/{id}/cloturer")
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_COLLECTE', 'RESPONSABLE_COLLECTE')")
     public ResponseEntity<AlerteResponse> cloturer(@PathVariable String id) {

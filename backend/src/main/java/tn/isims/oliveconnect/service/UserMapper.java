@@ -39,7 +39,8 @@ public final class UserMapper {
                 roleLibelle,
                 user.isActif(),
                 user.getDateCreation(),
-                adhesionDto
+                adhesionDto,
+                user.getPressoirId() == null ? null : user.getPressoirId().toHexString()
         );
     }
 

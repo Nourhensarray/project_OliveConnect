@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   AlerteCreateRequest,
@@ -17,7 +17,7 @@ import { VergerService } from '../../../core/services/verger.service';
   templateUrl: './mes-alertes.component.html',
   styleUrl: './mes-alertes.component.scss',
 })
-export class MesAlertesComponent implements OnInit {
+export class MesAlertesComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly alerteService = inject(AlerteService);
   private readonly vergerService = inject(VergerService);
@@ -28,6 +28,7 @@ export class MesAlertesComponent implements OnInit {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
+  readonly pendingOffline = signal(0);
 
   readonly types: { value: TypeAlerte; label: string }[] = [
     { value: 'RAVAGEURS', label: 'Ravageurs / Maladie' },
@@ -48,7 +49,22 @@ export class MesAlertesComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerDonnees();
+    this.pendingOffline.set(this.alerteService.enAttenteHorsLigne().length);
+    globalThis.addEventListener('online', this.synchroniserAlertesEnAttente);
   }
+
+  ngOnDestroy(): void { globalThis.removeEventListener('online', this.synchroniserAlertesEnAttente); }
+
+  private readonly synchroniserAlertesEnAttente = (): void => {
+    if (this.alerteService.enAttenteHorsLigne().length === 0) return;
+    this.alerteService.synchroniserEnAttente().subscribe({
+      next: created => {
+        if (created.length) this.alertes.update(current => [...created, ...current]);
+        this.pendingOffline.set(this.alerteService.enAttenteHorsLigne().length);
+      },
+      error: () => this.pendingOffline.set(this.alerteService.enAttenteHorsLigne().length),
+    });
+  };
 
   chargerDonnees(): void {
     this.loading.set(true);
@@ -113,6 +129,7 @@ export class MesAlertesComponent implements OnInit {
     const raw = this.form.getRawValue();
     const payload: AlerteCreateRequest = {
       vergerId: raw.vergerId,
+      clientRequestId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       type: raw.type,
       position: {
         longitude: Number(raw.longitude),
@@ -136,6 +153,12 @@ export class MesAlertesComponent implements OnInit {
       },
       error: (err) => {
         this.submitting.set(false);
+        this.pendingOffline.set(this.alerteService.enAttenteHorsLigne().length);
+        if (!navigator.onLine) {
+          this.successMessage.set('Alerte conservée sur cet appareil. Elle sera envoyée au retour de la connexion.');
+          this.form.patchValue({ photoUrl: '', description: '', urgente: false });
+          return;
+        }
         this.errorMessage.set(err?.error?.message || "Erreur lors de l'envoi de l'alerte.");
       },
     });

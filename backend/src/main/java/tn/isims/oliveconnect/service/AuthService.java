@@ -16,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 import tn.isims.oliveconnect.dto.AuthResponse;
 import tn.isims.oliveconnect.dto.ChangePasswordRequest;
 import tn.isims.oliveconnect.dto.LoginRequest;
+import tn.isims.oliveconnect.dto.UpdateOwnProfileRequest;
+import tn.isims.oliveconnect.dto.UserResponse;
 import tn.isims.oliveconnect.entity.RoleConfig;
 import tn.isims.oliveconnect.entity.User;
 import tn.isims.oliveconnect.repository.RoleConfigRepository;
@@ -97,5 +99,22 @@ public class AuthService {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+    }
+
+    public UserResponse updateProfile(CustomUserDetails userDetails, UpdateOwnProfileRequest request) {
+        User user = userRepository.findById(userDetails.getUser().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailAndIdNot(email, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cet email est déjà utilisé par un autre compte");
+        }
+        user.setNom(request.nom().trim());
+        user.setPrenom(request.prenom().trim());
+        user.setEmail(email);
+        user.setTelephone(UserMapper.trimToNull(request.telephone()));
+        User saved = userRepository.save(user);
+        String roleLibelle = roleConfigRepository.findById(saved.getRole().name())
+                .map(RoleConfig::getLibelle).orElseGet(saved.getRole()::getLibelle);
+        return UserMapper.toResponse(saved, roleLibelle);
     }
 }

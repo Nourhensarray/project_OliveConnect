@@ -7,6 +7,7 @@ public record PerformanceDashboardResponse(
         Instant dateDebut,
         Instant dateFin,
         boolean donneesScopedParAgriculteur,
+        boolean donneesScopedParPressoir,
         long totalCollectesTerminees,
         double totalQuantiteRecolteeKg,
         double rendementMoyenKgParHa,

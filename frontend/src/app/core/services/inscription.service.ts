@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import {
   DemandeInscription,
+  DemandeInscriptionCreatePayload,
   RefuserDemandeInscriptionPayload,
   StatutInscription,
   ValiderDemandeInscriptionPayload,
@@ -12,6 +13,10 @@ import {
 @Injectable({ providedIn: 'root' })
 export class InscriptionService {
   private readonly http = inject(HttpClient);
+
+  demander(payload: DemandeInscriptionCreatePayload): Observable<DemandeInscription> {
+    return this.http.post<DemandeInscription>('/api/inscriptions', payload);
+  }
 
   lister(statut?: StatutInscription): Observable<DemandeInscription[]> {
     let params = new HttpParams();

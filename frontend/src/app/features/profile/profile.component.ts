@@ -17,11 +17,33 @@ export class ProfileComponent {
   readonly saving = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
+  readonly profileSaving = signal(false);
 
   readonly passwordForm = this.fb.nonNullable.group({
     currentPassword: ['', [Validators.required]],
     newPassword: ['', [Validators.required, Validators.minLength(8)]],
   });
+
+  readonly profileForm = this.fb.nonNullable.group({
+    nom: ['', [Validators.required, Validators.maxLength(100)]],
+    prenom: ['', [Validators.required, Validators.maxLength(100)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
+    telephone: ['', [Validators.maxLength(40)]],
+  });
+
+  constructor() {
+    const user = this.authService.currentUser();
+    if (user) this.profileForm.patchValue({ nom: user.nom, prenom: user.prenom, email: user.email, telephone: user.telephone ?? '' });
+  }
+
+  onSaveProfile(): void {
+    if (this.profileForm.invalid) { this.profileForm.markAllAsTouched(); return; }
+    this.profileSaving.set(true); this.errorMessage.set(null); this.successMessage.set(null);
+    this.authService.updateProfile(this.profileForm.getRawValue()).subscribe({
+      next: () => { this.profileSaving.set(false); this.successMessage.set('Vos informations personnelles ont été mises à jour.'); },
+      error: e => { this.profileSaving.set(false); this.errorMessage.set(e?.error?.message ?? 'Impossible de mettre à jour le profil.'); },
+    });
+  }
 
   onChangePassword(): void {
     if (this.passwordForm.invalid) {

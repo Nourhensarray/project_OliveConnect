@@ -6,6 +6,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.bson.types.ObjectId;
 
 @Document(collection = "utilisateurs")
 public class User {
@@ -31,6 +32,8 @@ public class User {
     private Instant dateCreation;
 
     private Adhesion adhesion;
+
+    private ObjectId pressoirId;
 
     public User() {
     }
@@ -124,4 +127,8 @@ public class User {
     public void setAdhesion(Adhesion adhesion) {
         this.adhesion = adhesion;
     }
+
+    public ObjectId getPressoirId() { return pressoirId; }
+
+    public void setPressoirId(ObjectId pressoirId) { this.pressoirId = pressoirId; }
 }

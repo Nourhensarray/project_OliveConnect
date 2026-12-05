@@ -87,12 +87,19 @@ public class DataInitializer implements CommandLineRunner {
 
     private void seedRoles() {
         for (Role role : Role.values()) {
-            if (!roleConfigRepository.existsById(role.name())) {
+            RoleConfig existing = roleConfigRepository.findById(role.name()).orElse(null);
+            if (existing == null) {
                 roleConfigRepository.save(new RoleConfig(
                         role.name(),
                         role.getLibelle(),
                         role.getDefaultDroits()
                 ));
+            } else if (!role.canAccessDashboard()
+                    && existing.getDroits().contains("CONSULTER_TABLEAU_BORD")) {
+                existing.setDroits(existing.getDroits().stream()
+                        .filter(droit -> !"CONSULTER_TABLEAU_BORD".equals(droit))
+                        .toList());
+                roleConfigRepository.save(existing);
             }
         }
     }
@@ -145,6 +152,11 @@ public class DataInitializer implements CommandLineRunner {
             autreAgriculteur.setAdhesion(new Adhesion("ADH-2026-002", "Chihia, Sfax", Instant.now()));
             userRepository.save(autreAgriculteur);
         }
+
+        seedDemoUserIfAbsent("rc@olive.tn", "Collecte", "Responsable", "123456", Role.RESPONSABLE_COLLECTE);
+        seedDemoUserIfAbsent("chef@olive.tn", "Équipe", "Chef", "123456", Role.CHEF_EQUIPE);
+        seedDemoUserIfAbsent("logistique@olive.tn", "Logistique", "Responsable", "123456", Role.RESPONSABLE_LOGISTIQUE);
+        seedDemoUserIfAbsent("rp@olive.tn", "Pressoir", "Responsable", "123456", Role.RESPONSABLE_PRESSOIR);
 
         List<User> farmers = userRepository.findByRole(Role.AGRICULTEUR);
         if (vergerRepository.count() == 0 && !farmers.isEmpty()) {
@@ -234,6 +246,15 @@ public class DataInitializer implements CommandLineRunner {
         seedSampleCollectesAndReceptions(actorId, vergerRepository.findAll());
     }
 
+    private void seedDemoUserIfAbsent(String email, String nom, String prenom, String password, Role role) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            return;
+        }
+
+        User demoUser = new User(nom, prenom, email, passwordEncoder.encode(password), role);
+        userRepository.save(demoUser);
+    }
+
     private void seedSampleCollectesAndReceptions(String adminId, List<Verger> vergers) {
         if (collecteRepository.count() == 0 && !vergers.isEmpty()) {
             Instant base = Instant.now().minus(15, ChronoUnit.DAYS);
@@ -292,7 +313,7 @@ public class DataInitializer implements CommandLineRunner {
         r.setDateReception(dateReception);
         r.setPoidsNet(poidsNet);
         r.setQuantiteChargee(chargee);
-        r.setQualite(qualite);
+        r.setQualite(tn.isims.oliveconnect.entity.QualiteOlive.valueOf(qualite));
         r.setTauxRemplissage(tauxRemplissage);
         r.setConfirmee(true);
         r.setTourneeId(tourneeId);

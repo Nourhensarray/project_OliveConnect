@@ -34,6 +34,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         List<String> droits = roleConfigRepository.findById(user.getRole().name())
                 .map(RoleConfig::getDroits)
                 .orElseGet(() -> user.getRole().getDefaultDroits());
+        if (!user.getRole().canAccessDashboard()) {
+            droits = droits.stream()
+                    .filter(droit -> !"CONSULTER_TABLEAU_BORD".equals(droit))
+                    .toList();
+        }
 
         return new CustomUserDetails(user, droits);
     }

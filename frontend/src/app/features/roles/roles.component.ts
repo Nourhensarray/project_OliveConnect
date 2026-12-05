@@ -12,6 +12,11 @@ const PROTECTED_ADMIN_DROITS = new Set([
   'GERER_ROLES',
   'CONSULTER_TABLEAU_BORD',
 ]);
+const ROLES_TABLEAU_DE_BORD = new Set<RoleName>([
+  'ADMINISTRATEUR',
+  'RESPONSABLE_COLLECTE',
+  'RESPONSABLE_PRESSOIR',
+]);
 
 @Component({
   selector: 'app-roles',
@@ -104,7 +109,11 @@ export class RolesComponent implements OnInit {
   }
 
   isLockedDroit(code: string): boolean {
-    return this.selectedRoleNom() === 'ADMINISTRATEUR' && PROTECTED_ADMIN_DROITS.has(code);
+    if (this.selectedRoleNom() === 'ADMINISTRATEUR' && PROTECTED_ADMIN_DROITS.has(code)) {
+      return true;
+    }
+    return code === 'CONSULTER_TABLEAU_BORD'
+      && !ROLES_TABLEAU_DE_BORD.has(this.selectedRoleNom());
   }
 
   toggleDroit(code: string): void {

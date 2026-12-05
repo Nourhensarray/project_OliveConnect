@@ -21,6 +21,8 @@ public class Alerte {
     @Id
     private ObjectId id;
 
+    private String clientRequestId;
+
     private TypeAlerte type;
     private String description;
     private GeoJsonPoint position;

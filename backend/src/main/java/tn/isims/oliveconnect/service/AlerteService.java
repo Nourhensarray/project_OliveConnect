@@ -2,6 +2,7 @@ package tn.isims.oliveconnect.service;
 
 import lombok.RequiredArgsConstructor;
 import org.bson.types.ObjectId;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.stereotype.Service;
 import tn.isims.oliveconnect.dto.AlerteCreateRequest;
@@ -42,6 +43,9 @@ public class AlerteService {
     public AlerteResponse signalerAlerte(AlerteCreateRequest request) {
         ObjectId agriculteurId = currentUserService.getCurrentUserId(Role.AGRICULTEUR);
 
+        Alerte previous = alerteRepository.findByClientRequestIdAndAgriculteurId(request.clientRequestId(), agriculteurId).orElse(null);
+        if (previous != null) return toResponse(previous);
+
         if (!ObjectId.isValid(request.vergerId())) {
             throw new BusinessValidationException("Identifiant de verger invalide");
         }
@@ -63,6 +67,7 @@ public class AlerteService {
 
         Instant now = Instant.now();
         Alerte alerte = Alerte.builder()
+                .clientRequestId(request.clientRequestId())
                 .type(request.type())
                 .description(normalizeBlank(request.description()))
                 .position(position)
@@ -78,7 +83,15 @@ public class AlerteService {
                         .build())
                 .build();
 
-        Alerte saved = alerteRepository.save(alerte);
+        Alerte saved;
+        try {
+            saved = alerteRepository.save(alerte);
+        } catch (DuplicateKeyException ex) {
+            // L'index unique ferme la course entre deux retries simultanés du même envoi hors ligne.
+            Alerte duplicate = alerteRepository.findByClientRequestIdAndAgriculteurId(request.clientRequestId(), agriculteurId)
+                    .orElseThrow(() -> new ConflictException("Le signalement a déjà été enregistré"));
+            return toResponse(duplicate);
+        }
 
         notificationService.notifierRole(
                 Role.RESPONSABLE_COLLECTE,
@@ -134,8 +147,8 @@ public class AlerteService {
         ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
         Alerte alerte = findById(id);
 
-        if (alerte.getStatut() == StatutAlerte.CLOTUREE) {
-            throw new ConflictException("Impossible de generer une collecte sur une alerte cloturee");
+        if (alerte.getStatut() != StatutAlerte.EN_TRAITEMENT) {
+            throw new ConflictException("Une collecte urgente peut etre creee seulement pour une alerte EN_TRAITEMENT");
         }
         if (collecteRepository.existsByAlerteId(alerte.getId())) {
             throw new ConflictException("Une collecte urgente a deja ete generee pour cette alerte");
@@ -150,14 +163,14 @@ public class AlerteService {
                 .verger(alerte.getVerger())
                 .alerteId(alerte.getId())
                 .build();
-        Collecte savedCollecte = collecteRepository.save(collecte);
-
-        if (alerte.getDatePriseEnCharge() == null) {
-            alerte.setDatePriseEnCharge(now);
+        Collecte savedCollecte;
+        try {
+            savedCollecte = collecteRepository.save(collecte);
+        } catch (DuplicateKeyException ex) {
+            throw new ConflictException("Une collecte urgente a deja ete generee pour cette alerte");
         }
+
         alerte.setUrgente(true);
-        alerte.setStatut(StatutAlerte.TRAITEE);
-        alerte.setDateTraitement(now);
         alerte.setTraiteParId(rcId);
         alerteRepository.save(alerte);
 
@@ -195,15 +208,12 @@ public class AlerteService {
         ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
         Alerte alerte = findById(id);
 
-        if (alerte.getStatut() == StatutAlerte.CLOTUREE) {
-            throw new ConflictException("Cette alerte est deja cloturee");
+        if (alerte.getStatut() != StatutAlerte.TRAITEE) {
+            throw new ConflictException("Seule une alerte TRAITEE peut etre cloturee");
         }
         Instant now = Instant.now();
         if (alerte.getDatePriseEnCharge() == null) {
             alerte.setDatePriseEnCharge(now);
-        }
-        if (alerte.getDateTraitement() == null) {
-            alerte.setDateTraitement(now);
         }
         alerte.setStatut(StatutAlerte.CLOTUREE);
         alerte.setDateCloture(now);
@@ -217,6 +227,22 @@ public class AlerteService {
                 "alertes",
                 saved.getId()
         );
+        return toResponse(saved);
+    }
+
+    public AlerteResponse marquerTraitee(String id) {
+        ObjectId rcId = currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
+        Alerte alerte = findById(id);
+        if (alerte.getStatut() != StatutAlerte.EN_TRAITEMENT) {
+            throw new ConflictException("Seule une alerte EN_TRAITEMENT peut etre marquee TRAITEE");
+        }
+        Instant now = Instant.now();
+        alerte.setStatut(StatutAlerte.TRAITEE);
+        alerte.setDateTraitement(now);
+        alerte.setTraiteParId(rcId);
+        Alerte saved = alerteRepository.save(alerte);
+        notificationService.notifier(saved.getAgriculteurId(), TypeNotification.ALERTE,
+                "Votre alerte " + saved.getType() + " a ete traitee.", "alertes", saved.getId());
         return toResponse(saved);
     }
 

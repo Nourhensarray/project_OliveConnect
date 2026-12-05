@@ -7,6 +7,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.stereotype.Service;
 import tn.isims.oliveconnect.dto.LocalisationDto;
 import tn.isims.oliveconnect.dto.ParcelleRequest;
@@ -14,8 +16,14 @@ import tn.isims.oliveconnect.dto.ParcelleResponse;
 import tn.isims.oliveconnect.dto.RefVarieteDto;
 import tn.isims.oliveconnect.dto.StatutVergerDto;
 import tn.isims.oliveconnect.dto.VergerResponse;
+import tn.isims.oliveconnect.dto.VergerCarteResponse;
+import tn.isims.oliveconnect.dto.VergerCartePubliqueResponse;
 import tn.isims.oliveconnect.dto.VergerSaveRequest;
+import tn.isims.oliveconnect.dto.CarteEnvironsResponse;
 import tn.isims.oliveconnect.entity.Parcelle;
+import tn.isims.oliveconnect.entity.Alerte;
+import tn.isims.oliveconnect.entity.ReleveMaturite;
+import tn.isims.oliveconnect.entity.MaturiteVerger;
 import tn.isims.oliveconnect.entity.RefVariete;
 import tn.isims.oliveconnect.entity.Role;
 import tn.isims.oliveconnect.entity.SourceStatutVerger;
@@ -136,19 +144,139 @@ public class VergerService {
         return vergers.stream().map(this::toResponse).toList();
     }
 
-    public List<VergerResponse> listerVergersPourCarte() {
+    public List<VergerCarteResponse> listerVergersPourCarte(int page, int size) {
         ObjectId userId = currentUserService.getCurrentUserId(Role.AGRICULTEUR, Role.RESPONSABLE_COLLECTE);
-        List<Verger> vergers;
+        boolean responsableCollecte;
         try {
             currentUserService.getCurrentUserId(Role.RESPONSABLE_COLLECTE);
-            vergers = vergerRepository.findAll().stream()
-                    .filter(v -> Boolean.TRUE.equals(v.getActif()))
-                    .toList();
+            responsableCollecte = true;
         } catch (ForbiddenOperationException ex) {
-            vergers = vergerRepository.findByAgriculteurIdAndActifTrue(userId);
+            responsableCollecte = false;
         }
-        return vergers.stream().map(this::toResponse).toList();
+        Criteria criteria = Criteria.where("actif").is(true);
+        if (!responsableCollecte) criteria = criteria.and("agriculteurId").is(userId);
+        Query pageQuery = Query.query(criteria).with(Sort.by(Sort.Direction.ASC, "_id"))
+                .skip((long) page * size).limit(size);
+        List<Verger> vergers = mongoTemplate.find(pageQuery, Verger.class);
+        List<ObjectId> sansMaturiteIntegree = vergers.stream()
+                .filter(v -> v.getMaturite() == null)
+                .map(Verger::getId)
+                .toList();
+        var latest = dernieresMaturites(sansMaturiteIntegree);
+        return vergers.stream().map(v -> toCarteResponse(v, latest.get(v.getId()))).toList();
     }
+
+    private VergerCarteResponse toCarteResponse(Verger v, ReleveMaturite latest) {
+        MaturiteVerger current = v.getMaturite();
+        StatutVergerDto statut = v.getStatut() == null ? null : new StatutVergerDto(
+                v.getStatut().getValeur(), v.getStatut().getSource(),
+                v.getStatut().getCampagne(), v.getStatut().getDate());
+        List<String> varietes = v.getParcelles() == null ? List.of() : v.getParcelles().stream()
+                .map(Parcelle::getVariete).filter(java.util.Objects::nonNull)
+                .map(RefVariete::getNom).filter(java.util.Objects::nonNull).distinct().toList();
+        return new VergerCarteResponse(
+                v.getId() == null ? null : v.getId().toHexString(), v.getCode(), v.getNom(),
+                v.getActif(), v.getAgriculteurId() == null ? null : v.getAgriculteurId().toHexString(),
+                v.getLocalisation() == null ? null : new LocalisationDto(
+                        v.getLocalisation().getX(), v.getLocalisation().getY()),
+                varietes, v.getSuperficie(), v.getNbArbres(), statut, v.getRendementEstime(),
+                latest != null ? latest.getNiveau() : current == null ? null : current.getNiveau(),
+                latest != null ? latest.getDateReleve() : current == null ? null : current.getDateReleve());
+    }
+
+    public List<VergerCartePubliqueResponse> listerPositionsCartePublique(String statut, String variete) {
+        Criteria criteria = Criteria.where("actif").is(true).and("localisation").exists(true);
+        if (statut != null && !statut.isBlank()) criteria = criteria.and("statut.valeur").is(statut.trim());
+        if (variete != null && !variete.isBlank()) {
+            Criteria varietyMatch = new Criteria().orOperator(Criteria.where("code").is(variete.trim()), Criteria.where("nom").is(variete.trim()));
+            List<ObjectId> varietyIds = mongoTemplate.find(Query.query(varietyMatch), Variete.class).stream().map(Variete::getId).toList();
+            if (varietyIds.isEmpty()) return List.of();
+            criteria = criteria.and("parcelles.variete._id").in(varietyIds);
+        }
+        Query query = Query.query(criteria).limit(5000);
+        query.fields().include("localisation").include("statut").include("parcelles.variete.nom").include("maturite");
+        List<Verger> vergers = mongoTemplate.find(query, Verger.class);
+        List<ObjectId> missingMaturity = vergers.stream().filter(v -> v.getMaturite() == null).map(Verger::getId).toList();
+        var latest = dernieresMaturites(missingMaturity);
+        return vergers.stream()
+                .filter(v -> v.getLocalisation() != null)
+                .map(v -> {
+                    List<String> names = v.getParcelles() == null ? List.of() : v.getParcelles().stream()
+                            .map(Parcelle::getVariete).filter(java.util.Objects::nonNull)
+                            .map(RefVariete::getNom).filter(java.util.Objects::nonNull).distinct().toList();
+                    MaturiteVerger maturity = v.getMaturite();
+                    ReleveMaturite recent = latest.get(v.getId());
+                    return new VergerCartePubliqueResponse(
+                            new LocalisationDto(v.getLocalisation().getX(), v.getLocalisation().getY()),
+                            v.getStatut() == null || v.getStatut().getValeur() == null ? null : v.getStatut().getValeur().name(),
+                            names, recent != null ? recent.getNiveau() : maturity == null ? null : maturity.getNiveau());
+                })
+                .toList();
+    }
+
+    public CarteEnvironsResponse listerEnvirons(double latitude, double longitude, double rayonKm) {
+        ObjectId userId = currentUserService.getCurrentUserId(Role.AGRICULTEUR, Role.RESPONSABLE_COLLECTE);
+        GeoJsonPoint centre = new GeoJsonPoint(longitude, latitude);
+        double distanceMetres = rayonKm * 1000.0;
+        Query meteoQuery = Query.query(Criteria.where("position").nearSphere(centre).maxDistance(distanceMetres))
+                .with(Sort.by(Sort.Direction.DESC, "dateMesure")).limit(100);
+        List<org.bson.Document> mesures = mongoTemplate.find(meteoQuery, org.bson.Document.class, "mesures_meteo");
+        List<CarteEnvironsResponse.MeteoCarteResponse> meteo = mesures.stream().map(d -> {
+            org.bson.Document p = d.get("position", org.bson.Document.class);
+            List<?> coords = p == null ? List.of() : p.getList("coordinates", Object.class);
+            LocalisationDto pos = coords.size() < 2 ? null : new LocalisationDto(
+                    ((Number) coords.get(0)).doubleValue(), ((Number) coords.get(1)).doubleValue());
+            return new CarteEnvironsResponse.MeteoCarteResponse(asInstant(d.get("dateMesure")), pos,
+                    asDouble(d.get("temperature")), asDouble(d.get("pluviometrie")),
+                    asDouble(d.get("vitesseVent")), d.getBoolean("prevision"));
+        }).filter(java.util.Objects::nonNull).toList();
+        Criteria alertCriteria = Criteria.where("position").nearSphere(centre).maxDistance(distanceMetres);
+        try {
+            currentUserService.getCurrentUserId(Role.AGRICULTEUR);
+            alertCriteria = alertCriteria.and("agriculteurId").is(userId);
+        } catch (ForbiddenOperationException ignored) { }
+        Query alertQuery = Query.query(alertCriteria).with(Sort.by(Sort.Direction.DESC, "dateSignalement")).limit(100);
+        List<Alerte> found = mongoTemplate.find(alertQuery, Alerte.class);
+        List<CarteEnvironsResponse.AlerteCarteResponse> alertes = found.stream().map(a ->
+                new CarteEnvironsResponse.AlerteCarteResponse(a.getType().name(),
+                        a.getPosition() == null ? null : new LocalisationDto(a.getPosition().getX(), a.getPosition().getY()),
+                        a.getUrgente(), a.getStatut().name(), a.getDateSignalement())).toList();
+        return new CarteEnvironsResponse(meteo, alertes);
+    }
+
+    private java.util.Map<ObjectId, ReleveMaturite> dernieresMaturites(List<ObjectId> vergerIds) {
+        if (vergerIds.isEmpty()) return java.util.Map.of();
+        java.util.Map<ObjectId, ReleveMaturite> result = new java.util.HashMap<>();
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("vergerId").in(vergerIds)),
+                Aggregation.sort(Sort.by(Sort.Direction.DESC, "dateReleve")),
+                Aggregation.group("vergerId")
+                        .first("niveau").as("niveau")
+                        .first("dateReleve").as("dateReleve")
+        );
+        mongoTemplate.aggregate(aggregation, "releves_maturite", org.bson.Document.class)
+                .getMappedResults().forEach(row -> {
+                    Object rawId = row.get("_id");
+                    Object rawDate = row.get("dateReleve");
+                    Object rawNiveau = row.get("niveau");
+                    if (rawId instanceof ObjectId id && rawNiveau instanceof Number niveau) {
+                        ReleveMaturite latest = new ReleveMaturite();
+                        latest.setVergerId(id);
+                        latest.setNiveau(niveau.doubleValue());
+                        if (rawDate instanceof java.util.Date date) latest.setDateReleve(date.toInstant());
+                        else if (rawDate instanceof Instant instant) latest.setDateReleve(instant);
+                        result.put(id, latest);
+                    }
+                });
+        return result;
+    }
+
+    private Instant asInstant(Object value) {
+        if (value instanceof java.util.Date d) return d.toInstant();
+        return value instanceof Instant instant ? instant : null;
+    }
+
+    private Double asDouble(Object value) { return value instanceof Number number ? number.doubleValue() : null; }
 
     private Verger findOwnedVerger(String rawId, ObjectId agriculteurId) {
         if (!ObjectId.isValid(rawId)) {
@@ -251,7 +379,9 @@ public class VergerService {
         return startYear + "-" + (startYear + 1);
     }
 
-    private VergerResponse toResponse(Verger v) {
+    private VergerResponse toResponse(Verger v) { return toResponse(v, null); }
+
+    private VergerResponse toResponse(Verger v, ReleveMaturite maturite) {
         LocalisationDto loc = v.getLocalisation() == null ? null : new LocalisationDto(
                 v.getLocalisation().getX(),
                 v.getLocalisation().getY()
@@ -286,7 +416,9 @@ public class VergerService {
                 v.getSuperficie(),
                 v.getNbArbres(),
                 statutDto,
-                v.getRendementEstime()
+                v.getRendementEstime(),
+                maturite != null ? maturite.getNiveau() : v.getMaturite() == null ? null : v.getMaturite().getNiveau(),
+                maturite != null ? maturite.getDateReleve() : v.getMaturite() == null ? null : v.getMaturite().getDateReleve()
         );
     }
 }

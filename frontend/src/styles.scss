@@ -1,18 +1,24 @@
 :root {
-  --olive-900: #1b311e;
-  --olive-800: #254229;
-  --olive-700: #2f5233;
-  --olive-600: #3d6b42;
-  --olive-100: #e9f2ea;
-  --olive-50: #f4f8f4;
-  --gold-600: #a67c22;
-  --gold-500: #c4962f;
-  --gold-100: #fbf3de;
-  --bg-page: #f5f6f2;
+  --olive-900: #283b2b;
+  --olive-800: #3c5039;
+  --olive-700: #62613b;
+  --olive-600: #74764f;
+  --olive-100: #e6e2cc;
+  --olive-50: #f8f7f0;
+  --gold-600: #756044;
+  --gold-500: #a5aa8b;
+  --gold-100: #eeeddf;
+  --bg-page: #f8f7f0;
   --bg-surface: #ffffff;
-  --border-color: #dce2d8;
-  --text-main: #1d261e;
-  --text-muted: #5b665c;
+  --border-color: #dedfce;
+  --text-main: #283b2b;
+  --text-muted: #686b5b;
+  --forest-green: #283b2b;
+  --olive-charcoal: #303b2c;
+  --sage-green: #a5aa8b;
+  --natural-beige: #e6e2cc;
+  --olive-ivory: #f8f7f0;
+  --earth-brown: #756044;
   --danger-700: #b42318;
   --danger-100: #fee4e2;
   --success-700: #166534;
@@ -36,11 +42,27 @@ html,
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Inter', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  font-family: 'Manrope', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
   background-color: var(--bg-page);
   color: var(--text-main);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+html { scroll-behavior: smooth; }
+
+:focus-visible {
+  outline: 3px solid #a5aa8b;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 a {
@@ -58,8 +80,8 @@ textarea {
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(40, 59, 43, 0.055);
 }
 
 .btn {
@@ -67,13 +89,13 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.55rem 1rem;
-  border-radius: var(--radius-sm);
+  padding: 0.62rem 1.05rem;
+  border-radius: 9px;
   border: 1px solid transparent;
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
 
   &:disabled {
     opacity: 0.55;
@@ -82,11 +104,12 @@ textarea {
 }
 
 .btn-primary {
-  background: var(--olive-700);
+  background: var(--olive-900);
   color: #fff;
 
   &:hover:not(:disabled) {
     background: var(--olive-800);
+    transform: translateY(-1px);
   }
 }
 
@@ -137,11 +160,13 @@ textarea {
   }
 
   input,
-  select {
+  select,
+  textarea {
     width: 100%;
-    padding: 0.58rem 0.78rem;
+    min-height: 44px;
+    padding: 0.65rem 0.82rem;
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
+    border-radius: 10px;
     background: #fff;
     color: var(--text-main);
     outline: none;
@@ -149,7 +174,7 @@ textarea {
 
     &:focus {
       border-color: var(--olive-600);
-      box-shadow: 0 0 0 3px rgba(47, 82, 51, 0.12);
+      box-shadow: 0 0 0 3px rgba(98, 97, 59, 0.13);
     }
   }
 }
@@ -208,11 +233,11 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 
   h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: clamp(1.45rem, 2vw, 1.85rem);
     font-weight: 700;
     color: var(--olive-900);
   }
@@ -220,6 +245,280 @@ textarea {
   p {
     margin: 0.2rem 0 0;
     color: var(--text-muted);
-    font-size: 0.92rem;
+    font-size: 0.88rem;
+    line-height: 1.65;
   }
+}
+
+button, a, input, select, textarea { accent-color: var(--olive-700); }
+
+.table-scroll {
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.table-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-scroll th {
+  background: #f0efe4;
+  color: var(--olive-900);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .045em;
+}
+
+.table-scroll th, .table-scroll td { padding: .8rem .9rem; border-bottom: 1px solid #e9e9dc; }
+.table-scroll tbody tr:last-child td { border-bottom: 0; }
+.table-scroll tbody tr:hover { background: #faf9f4; }
+
+@media (max-width: 640px) {
+  .page-header { align-items: flex-start; flex-direction: column; }
+  .page-header .header-actions { width: 100%; }
+  .page-header .header-actions > * { flex: 1; }
+}
+
+// Consistent page frame for the role-specific workflows.
+$olive-role-pages: app-mes-alertes, app-gestion-vergers, app-declarer-recolte,
+  app-mes-collectes, app-demandes-collecte, app-traiter-alertes,
+  app-planifier-tournee, app-gestion-ressources, app-mes-tournees;
+
+@each $view in $olive-role-pages {
+  #{$view}:not(:empty) { display: block; width: 100%; min-height: 0; background: transparent; color: var(--text-main); font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif; }
+
+  #{$view} .page-shell.page-shell,
+  #{$view} .carte-shell.carte-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 1.5rem;
+    gap: 1.1rem;
+  }
+
+  #{$view} .page-shell.page-shell .hero.hero,
+  #{$view} .carte-shell.carte-shell .hero.hero {
+    padding: .25rem 0 1.1rem;
+    border-bottom: 1px solid #dedfce;
+  }
+
+  #{$view} .page-shell.page-shell .hero.hero .badge.badge,
+  #{$view} .carte-shell.carte-shell .hero.hero .badge.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: .3rem .72rem;
+    border: 1px solid #dedfce;
+    border-radius: 999px;
+    background: #efeee2;
+    color: #62613b;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+
+  #{$view} .page-shell.page-shell .hero.hero h1,
+  #{$view} .carte-shell.carte-shell .hero.hero h1 {
+    margin: .7rem 0 .3rem;
+    color: var(--olive-900);
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -.035em;
+    line-height: 1.16;
+  }
+
+  #{$view} .page-shell.page-shell .hero.hero p,
+  #{$view} .carte-shell.carte-shell .hero.hero p {
+    max-width: 760px;
+    margin: .45rem 0 0;
+    color: var(--text-muted);
+    font-size: .88rem;
+    line-height: 1.7;
+  }
+
+  #{$view} .page-shell.page-shell .card.card.card,
+  #{$view} .carte-shell.carte-shell .card.card.card {
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: 0 5px 20px rgba(40,59,43,.055);
+  }
+
+  #{$view} .page-shell.page-shell input,
+  #{$view} .page-shell.page-shell select,
+  #{$view} .page-shell.page-shell textarea {
+    min-height: 43px;
+    padding: .62rem .78rem;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--text-main);
+    font: inherit;
+  }
+
+  #{$view} .page-shell.page-shell button,
+  #{$view} .carte-shell.carte-shell button {
+    min-height: 40px;
+    padding: .58rem .9rem;
+    border-radius: 9px;
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 700;
+    transition: background .16s ease, transform .16s ease;
+  }
+
+  #{$view} .page-shell.page-shell button:hover:not(:disabled),
+  #{$view} .carte-shell.carte-shell button:hover:not(:disabled) { transform: translateY(-1px); }
+
+  #{$view} .page-shell.page-shell .item-card.item-card,
+  #{$view} .page-shell.page-shell .list-card.list-card {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 3px 14px rgba(40,59,43,.045);
+  }
+}
+
+// Administration and dashboard screens share the same title, table and filter language.
+app-dashboard .page-header.page-header h1,
+app-users .page-header.page-header h1,
+app-inscriptions .page-header.page-header h1,
+app-roles .page-header.page-header h1,
+app-vergers .page-header.page-header h1,
+app-profile .page-header.page-header h1 {
+  color: var(--olive-900);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+
+app-dashboard .page-header.page-header p,
+app-users .page-header.page-header p,
+app-inscriptions .page-header.page-header p,
+app-roles .page-header.page-header p,
+app-vergers .page-header.page-header p,
+app-profile .page-header.page-header p { color: var(--text-muted); line-height: 1.7; }
+
+app-dashboard .card.card.card,
+app-users .card.card.card,
+app-inscriptions .card.card.card,
+app-roles .card.card.card,
+app-vergers .card.card.card,
+app-profile .card.card.card {
+  border-color: var(--border-color);
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(40,59,43,.055);
+}
+
+app-dashboard .kpi-card.kpi-card.card.card { border-top: 3px solid #a5aa8b; }
+app-dashboard .kpi-value { color: var(--olive-900); }
+app-dashboard .filter-panel, app-users .filter-bar, app-inscriptions .inscription-toolbar { background: #fff; }
+app-dashboard .filter-title strong { color: var(--olive-900); }
+app-roles .roles-layout { grid-template-columns: minmax(230px, 310px) minmax(0, 1fr); }
+
+app-dashboard .table-scroll.table-scroll th,
+app-users .table-scroll.table-scroll th,
+app-inscriptions .table-scroll.table-scroll th { background: #efeee2; color: var(--olive-900); }
+app-dashboard .table-scroll.table-scroll td,
+app-users .table-scroll.table-scroll td,
+app-inscriptions .table-scroll.table-scroll td { border-bottom-color: #e8e8dc; }
+
+// Inline-template administration screens inherit the same controls and panel treatment.
+app-imports .page.page,
+app-supervision .page.page,
+app-capacites-pressoir .page.page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  color: var(--text-main);
+  font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+}
+
+app-imports:not(:empty), app-supervision:not(:empty), app-capacites-pressoir:not(:empty) {
+  display: block;
+  min-height: 0;
+  background: transparent;
+  color: var(--text-main);
+}
+
+app-imports .page.page h1,
+app-supervision .page.page h1,
+app-capacites-pressoir .page.page h1 {
+  margin: .75rem 0 .4rem;
+  color: var(--olive-900);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+
+app-imports .page.page > .badge.badge,
+app-supervision .page.page > .badge.badge,
+app-capacites-pressoir .page.page > .badge.badge {
+  display: inline-flex;
+  padding: .3rem .72rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: #efeee2;
+  color: var(--olive-700);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+app-imports .page.page .card.card.card,
+app-supervision .page.page .card.card.card,
+app-capacites-pressoir .page.page .card.card.card {
+  margin: 1rem 0;
+  padding: clamp(1rem,2vw,1.5rem);
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 5px 20px rgba(40,59,43,.055);
+}
+
+app-imports .page.page label,
+app-capacites-pressoir .page.page label { color: #354235; font-size: .82rem; font-weight: 700; }
+app-imports .page.page input,
+app-imports .page.page select,
+app-capacites-pressoir .page.page input,
+app-capacites-pressoir .page.page select { min-height: 42px; padding: .6rem .75rem; border: 1px solid var(--border-color); border-radius: 9px; background: #fff; font: inherit; }
+app-imports .page.page button,
+app-supervision .page.page button,
+app-capacites-pressoir .page.page button { min-height: 40px; padding: .6rem .95rem; border-radius: 9px; background: var(--olive-900); color: #fff; font: inherit; font-size: .82rem; font-weight: 700; }
+app-imports .page.page button.secondary,
+app-supervision .page.page button.secondary,
+app-capacites-pressoir .page.page button.secondary { border: 1px solid var(--border-color); background: #f4f3e9; color: var(--olive-900); }
+app-imports .page.page .row { gap: 1rem; }
+app-supervision .page.page .backup { border-color: #e8e8dc; }
+
+app-carte-vergers .carte-grid { grid-template-columns: minmax(0, 1.7fr) minmax(270px, .8fr); gap: 1rem; }
+app-carte-vergers .map-card.map-card,
+app-carte-vergers .side-card.side-card { border: 1px solid var(--border-color); border-radius: 15px; background: #fff; box-shadow: 0 5px 20px rgba(40,59,43,.055); }
+
+app-carte-publique .public-map-page.public-map-page { color: var(--text-main); font-family: 'Manrope','Segoe UI',system-ui,sans-serif; }
+app-carte-publique .public-map-page.public-map-page h1 { color: var(--olive-900); font-family: 'Playfair Display',Georgia,serif; font-size: clamp(1.7rem,3vw,2.35rem); font-weight: 600; letter-spacing: -.035em; }
+app-carte-publique .public-map-page.public-map-page .filters.filters { border-color: var(--border-color); border-radius: 13px; box-shadow: 0 5px 20px rgba(40,59,43,.045); }
+app-carte-publique .public-map-page.public-map-page .filters input,
+app-carte-publique .public-map-page.public-map-page .filters select { min-height: 42px; border: 1px solid var(--border-color); border-radius: 9px; font: inherit; }
+app-carte-publique .public-map-page.public-map-page .filters button { min-height: 40px; border-radius: 9px; background: var(--olive-900); font: inherit; font-size: .82rem; font-weight: 700; }
+app-carte-publique .public-map-page.public-map-page.public-map-embedded { max-width: none; margin: 0; padding: 0; }
+
+@media (max-width: 760px) {
+  app-roles .roles-layout,
+  app-carte-vergers .carte-grid { grid-template-columns: 1fr; }
+  app-dashboard .perf-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  app-imports .page.page .row { display: grid; grid-template-columns: minmax(0,1fr); }
+  app-supervision .page.page .actions { align-items: stretch; }
 }

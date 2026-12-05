@@ -21,5 +21,6 @@ public record UpdateUserRequest(
         Role role,
 
         String numeroAdherent,
-        String adresse
+        String adresse,
+        String pressoirId
 ) {}

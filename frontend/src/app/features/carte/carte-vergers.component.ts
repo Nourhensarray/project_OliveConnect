@@ -11,8 +11,9 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 import { AlerteResponse } from '../../core/models/alerte.model';
+import { CarteEnvironsResponse } from '../../core/models/carte.model';
 import { PressoirResponse } from '../../core/models/tournee.model';
-import { VergerResponse } from '../../core/models/verger.model';
+import { VergerCarteResponse } from '../../core/models/verger.model';
 import { AlerteService } from '../../core/services/alerte.service';
 import { AuthService } from '../../core/services/auth.service';
 import { TourneeService } from '../../core/services/tournee.service';
@@ -33,11 +34,14 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly tourneeService = inject(TourneeService);
   readonly authService = inject(AuthService);
 
-  readonly vergers = signal<VergerResponse[]>([]);
+  readonly vergers = signal<VergerCarteResponse[]>([]);
   readonly alertes = signal<AlerteResponse[]>([]);
   readonly pressoirs = signal<PressoirResponse[]>([]);
-  readonly selectedVerger = signal<VergerResponse | null>(null);
+  readonly selectedVerger = signal<VergerCarteResponse | null>(null);
   readonly errorMessage = signal<string | null>(null);
+  readonly chargementCarte = signal(false);
+  readonly rayonKm = signal(10);
+  readonly environs = signal<{ meteo: CarteEnvironsResponse['meteo']; alertes: CarteEnvironsResponse['alertes'] }>({ meteo: [], alertes: [] });
 
   private map: L.Map | null = null;
   private layerGroup: L.LayerGroup | null = null;
@@ -56,15 +60,9 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   chargerDonnees(): void {
-    this.vergerService.listerVergersPourCarte().subscribe({
-      next: (list) => {
-        this.vergers.set(list);
-        this.renderMarkers();
-      },
-      error: (err) => {
-        this.errorMessage.set(err?.error?.message || 'Impossible de charger les vergers.');
-      },
-    });
+    this.chargementCarte.set(true);
+    this.vergers.set([]);
+    this.chargerPageVergers(0, []);
 
     const isRC = this.authService.hasRole(['RESPONSABLE_COLLECTE']);
     const alerteObs = isRC
@@ -90,7 +88,38 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  focusVerger(v: VergerResponse): void {
+  private chargerPageVergers(page: number, accumulated: VergerCarteResponse[]): void {
+    this.vergerService.listerVergersPourCarte(page).subscribe({
+      next: (batch) => {
+        const all = [...accumulated, ...batch];
+        this.vergers.set(all);
+        if (batch.length === 500) {
+          this.chargerPageVergers(page + 1, all);
+          return;
+        }
+        this.chargementCarte.set(false);
+        this.renderMarkers();
+      },
+      error: (err) => {
+        this.chargementCarte.set(false);
+        this.errorMessage.set(err?.error?.message || 'Impossible de charger les vergers.');
+        this.renderMarkers();
+      },
+    });
+  }
+
+  chargerEnvirons(): void {
+    const centre = this.map?.getCenter();
+    if (!centre) return;
+    const rayon = Math.min(100, Math.max(1, Number(this.rayonKm()) || 10));
+    this.rayonKm.set(rayon);
+    this.vergerService.listerEnvirons(centre.lat, centre.lng, rayon).subscribe({
+      next: (data) => this.environs.set(data),
+      error: (err) => this.errorMessage.set(err?.error?.message || 'Impossible de charger la météo et les alertes proches.'),
+    });
+  }
+
+  focusVerger(v: VergerCarteResponse): void {
     this.selectedVerger.set(v);
     if (this.map && v.localisation) {
       this.map.setView([v.localisation.latitude, v.localisation.longitude], 13, {
@@ -129,10 +158,8 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
       const pos: L.LatLngExpression = [v.localisation.latitude, v.localisation.longitude];
       bounds.push(pos);
 
-      const color = this.colorForStatut(v.statut?.valeur);
-      const parcellesHtml = v.parcelles
-        .map((p) => `<li>${p.code} · ${p.variete?.nom ?? '-'} (${p.superficie} ha)</li>`)
-        .join('');
+      const color = this.colorForMaturite(v.niveauMaturite);
+      const varietesHtml = v.varietes.map((variete) => `<li>${variete}</li>`).join('');
 
       const marker = L.circleMarker(pos, {
         radius: 9,
@@ -146,7 +173,7 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
         `<strong>${v.code} — ${v.nom}</strong><br/>` +
           `Statut : ${v.statut?.valeur ?? 'NON_MUR'}<br/>` +
           `${v.superficie} ha · ${v.nbArbres} arbres` +
-          (parcellesHtml ? `<ul>${parcellesHtml}</ul>` : '')
+          (varietesHtml ? `<br/>Variétés : <ul>${varietesHtml}</ul>` : '')
       );
       marker.on('click', () => this.selectedVerger.set(v));
       marker.addTo(this.layerGroup);
@@ -180,16 +207,12 @@ export class CarteVergersComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private colorForStatut(statut?: string): string {
-    switch (statut) {
-      case 'MATURE':
-        return '#4f772d';
-      case 'EN_RECOLTE':
-        return '#d97706';
-      case 'RECOLTE':
-        return '#2563eb';
-      default:
-        return '#64748b';
-    }
+  private colorForMaturite(niveau?: number): string {
+    if (niveau === undefined || !Number.isFinite(niveau)) return '#64748b';
+    const value = Math.max(0, Math.min(100, niveau)) / 100;
+    const red = Math.round(180 + 54 * value);
+    const green = Math.round(190 - 110 * value);
+    const blue = Math.round(90 - 65 * value);
+    return `rgb(${red}, ${green}, ${blue})`;
   }
 }

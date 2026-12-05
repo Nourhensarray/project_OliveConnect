@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>Gestion des comptes utilisateurs</h1>
-    <p>Créer, modifier, attribuer un rôle et activer ou désactiver les comptes OliveConnect.</p>
+    <p>Créer, modifier, attribuer un rôle et activer ou désactiver les comptes Zaytouna.</p>
   </div>
   <button type="button" class="btn btn-primary" (click)="openCreateModal()">
     + Nouvel utilisateur
@@ -155,15 +155,21 @@
         <div class="alert alert-error mb-1">{{ errorMessage() }}</div>
       }
 
-      <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="modal-form">
+      <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="modal-form" novalidate>
         <div class="form-row">
           <div class="form-group">
             <label for="prenom">Prénom *</label>
             <input id="prenom" type="text" formControlName="prenom" />
+            @if (userForm.controls.prenom.touched && userForm.controls.prenom.invalid) {
+              <small class="field-error" role="alert">Le prénom est obligatoire.</small>
+            }
           </div>
           <div class="form-group">
             <label for="nom">Nom *</label>
             <input id="nom" type="text" formControlName="nom" />
+            @if (userForm.controls.nom.touched && userForm.controls.nom.invalid) {
+              <small class="field-error" role="alert">Le nom est obligatoire.</small>
+            }
           </div>
         </div>
 
@@ -171,6 +177,11 @@
           <div class="form-group">
             <label for="email">Email *</label>
             <input id="email" type="email" formControlName="email" />
+            @if (userForm.controls.email.touched && userForm.controls.email.hasError('required')) {
+              <small class="field-error" role="alert">L’email est obligatoire.</small>
+            } @else if (userForm.controls.email.touched && userForm.controls.email.hasError('email')) {
+              <small class="field-error" role="alert">Saisis une adresse email valide.</small>
+            }
           </div>
           <div class="form-group">
             <label for="telephone">Téléphone</label>
@@ -182,6 +193,11 @@
           <div class="form-group">
             <label for="password">Mot de passe initial * (min. 8 caractères)</label>
             <input id="password" type="password" formControlName="password" />
+            @if (userForm.controls.password.touched && userForm.controls.password.hasError('required')) {
+              <small class="field-error" role="alert">Le mot de passe est obligatoire.</small>
+            } @else if (userForm.controls.password.touched && userForm.controls.password.hasError('minlength')) {
+              <small class="field-error" role="alert">Le mot de passe doit contenir au moins 8 caractères.</small>
+            }
           </div>
         }
 
@@ -193,6 +209,25 @@
             }
           </select>
         </div>
+
+        @if (userForm.controls.role.value === 'RESPONSABLE_PRESSOIR') {
+          <div class="form-group">
+            <label for="pressoirId">Pressoir affecté *</label>
+            <select id="pressoirId" formControlName="pressoirId">
+              <option value="">Choisir un pressoir</option>
+              @for (p of pressoirs(); track p.id) {
+                <option [value]="p.id">{{ p.code }} — {{ p.nom }}</option>
+              }
+            </select>
+            @if (pressoirsLoadError()) {
+              <small class="field-error" role="alert">{{ pressoirsLoadError() }}</small>
+            } @else if (pressoirs().length === 0) {
+              <small class="field-error" role="alert">Aucun pressoir n’est enregistré. Ajoutez-en un avant de créer ce compte.</small>
+            } @else if (userForm.controls.pressoirId.touched && userForm.controls.pressoirId.invalid) {
+              <small class="field-error" role="alert">Sélectionnez le pressoir auquel ce responsable sera affecté.</small>
+            }
+          </div>
+        }
 
         @if (isAgriculteurSelected()) {
           <div class="adhesion-panel">

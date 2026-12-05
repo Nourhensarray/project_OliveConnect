@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.bson.types.ObjectId;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +20,7 @@ import tn.isims.oliveconnect.entity.Role;
 import tn.isims.oliveconnect.entity.RoleConfig;
 import tn.isims.oliveconnect.entity.User;
 import tn.isims.oliveconnect.repository.RoleConfigRepository;
+import tn.isims.oliveconnect.repository.PressoirRepository;
 import tn.isims.oliveconnect.repository.UserRepository;
 
 @Service
@@ -27,14 +29,17 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleConfigRepository roleConfigRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PressoirRepository pressoirRepository;
 
     public UserService(
             UserRepository userRepository,
             RoleConfigRepository roleConfigRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            PressoirRepository pressoirRepository) {
         this.userRepository = userRepository;
         this.roleConfigRepository = roleConfigRepository;
         this.passwordEncoder = passwordEncoder;
+        this.pressoirRepository = pressoirRepository;
     }
 
     public UserResponse create(RegisterRequest request) {
@@ -65,6 +70,7 @@ public class UserService {
         user.setActif(true);
         user.setDateCreation(Instant.now());
         user.setAdhesion(adhesion);
+        user.setPressoirId(resolvePressoirId(request.role(), request.pressoirId()));
 
         User saved = userRepository.save(user);
         return UserMapper.toResponse(saved, resolveRoleLibelle(saved.getRole()));
@@ -128,6 +134,7 @@ public class UserService {
         user.setTelephone(UserMapper.trimToNull(request.telephone()));
         user.setRole(request.role());
         user.setAdhesion(adhesion);
+        user.setPressoirId(resolvePressoirId(request.role(), request.pressoirId()));
 
         User saved = userRepository.save(user);
         return UserMapper.toResponse(saved, resolveRoleLibelle(saved.getRole()));
@@ -143,6 +150,10 @@ public class UserService {
             );
         }
 
+        if (newRole == Role.RESPONSABLE_PRESSOIR && user.getPressoirId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Modifiez le compte pour lui affecter un pressoir avant de changer son rôle");
+        }
         user.setRole(newRole);
         user.setAdhesion(UserMapper.buildAdhesion(newRole, null, null, user.getAdhesion()));
 
@@ -187,5 +198,18 @@ public class UserService {
         return roleConfigRepository.findById(role.name())
                 .map(RoleConfig::getLibelle)
                 .orElseGet(role::getLibelle);
+    }
+
+    private ObjectId resolvePressoirId(Role role, String rawId) {
+        if (role != Role.RESPONSABLE_PRESSOIR) return null;
+        if (rawId == null || !ObjectId.isValid(rawId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Un pressoir valide doit être affecté au responsable");
+        }
+        ObjectId id = new ObjectId(rawId);
+        if (!pressoirRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pressoir introuvable");
+        }
+        return id;
     }
 }

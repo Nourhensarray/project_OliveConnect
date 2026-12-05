@@ -41,6 +41,8 @@ export class UsersComponent implements OnInit {
   readonly resetTarget = signal<User | null>(null);
 
   readonly isAgriculteurSelected = signal(false);
+  readonly pressoirs = signal<Array<{id:string;code:string;nom:string}>>([]);
+  readonly pressoirsLoadError = signal<string | null>(null);
 
   readonly userForm = this.fb.nonNullable.group({
     nom: ['', [Validators.required]],
@@ -51,6 +53,7 @@ export class UsersComponent implements OnInit {
     role: ['AGRICULTEUR' as RoleName, [Validators.required]],
     numeroAdherent: [''],
     adresse: [''],
+    pressoirId: [''],
   });
 
   readonly resetForm = this.fb.nonNullable.group({
@@ -62,8 +65,16 @@ export class UsersComponent implements OnInit {
   ngOnInit(): void {
     this.userForm.controls.role.valueChanges.subscribe((role) => {
       this.isAgriculteurSelected.set(role === 'AGRICULTEUR');
+      this.updatePressoirValidation(role);
     });
     this.loadUsers();
+    this.userService.getPressoirs().subscribe({
+      next: (rows) => {
+        this.pressoirs.set(rows);
+        this.pressoirsLoadError.set(null);
+      },
+      error: () => this.pressoirsLoadError.set('Impossible de charger la liste des pressoirs.'),
+    });
   }
 
   loadUsers(): void {
@@ -100,6 +111,7 @@ export class UsersComponent implements OnInit {
       role: 'AGRICULTEUR',
       numeroAdherent: '',
       adresse: '',
+      pressoirId: '',
     });
     this.userForm.controls.password.setValidators([
       Validators.required,
@@ -107,6 +119,7 @@ export class UsersComponent implements OnInit {
     ]);
     this.userForm.controls.password.updateValueAndValidity();
     this.isAgriculteurSelected.set(true);
+    this.updatePressoirValidation('AGRICULTEUR');
     this.showUserModal.set(true);
   }
 
@@ -122,10 +135,12 @@ export class UsersComponent implements OnInit {
       role: user.role,
       numeroAdherent: user.adhesion?.numeroAdherent ?? '',
       adresse: user.adhesion?.adresse ?? '',
+      pressoirId: user.pressoirId ?? '',
     });
     this.userForm.controls.password.clearValidators();
     this.userForm.controls.password.updateValueAndValidity();
     this.isAgriculteurSelected.set(user.role === 'AGRICULTEUR');
+    this.updatePressoirValidation(user.role);
     this.showUserModal.set(true);
   }
 
@@ -136,6 +151,7 @@ export class UsersComponent implements OnInit {
   saveUser(): void {
     if (this.userForm.invalid) {
       this.userForm.markAllAsTouched();
+      this.errorMessage.set('Vérifie les champs signalés : l’email doit être valide et le mot de passe contenir au moins 8 caractères.');
       return;
     }
 
@@ -155,6 +171,7 @@ export class UsersComponent implements OnInit {
         role: val.role,
         numeroAdherent: val.role === 'AGRICULTEUR' ? val.numeroAdherent || undefined : undefined,
         adresse: val.role === 'AGRICULTEUR' ? val.adresse || undefined : undefined,
+        pressoirId: val.role === 'RESPONSABLE_PRESSOIR' ? val.pressoirId || undefined : undefined,
       };
       this.userService.create(payload).subscribe({
         next: (created) => {
@@ -177,6 +194,7 @@ export class UsersComponent implements OnInit {
         role: val.role,
         numeroAdherent: val.role === 'AGRICULTEUR' ? val.numeroAdherent || undefined : undefined,
         adresse: val.role === 'AGRICULTEUR' ? val.adresse || undefined : undefined,
+        pressoirId: val.role === 'RESPONSABLE_PRESSOIR' ? val.pressoirId || undefined : undefined,
       };
       this.userService.update(editing.id, payload).subscribe({
         next: (updated) => {
@@ -191,6 +209,16 @@ export class UsersComponent implements OnInit {
         },
       });
     }
+  }
+
+  private updatePressoirValidation(role: RoleName): void {
+    const control = this.userForm.controls.pressoirId;
+    if (role === 'RESPONSABLE_PRESSOIR') {
+      control.setValidators([Validators.required]);
+    } else {
+      control.clearValidators();
+    }
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   onRoleQuickChange(user: User, newRole: RoleName): void {

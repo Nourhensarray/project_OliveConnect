@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.data.mongodb.core.query.Query;
 
 import tn.isims.oliveconnect.dto.PerformanceDashboardResponse;
 import tn.isims.oliveconnect.entity.Role;
@@ -102,14 +103,16 @@ class PerformanceServiceTests {
                 .append("capaciteMaxKg", 6000.0)
                 .append("capaciteTotaleKg", 12000.0)
                 .append("nbReceptions", 2L)
-                .append("poidsNetTotalKg", 10200.0);
+                .append("poidsNetTotalKg", 10200.0)
+                .append("tauxRemplissageMoyen", 0.875);
         Document benneDoc2 = new Document()
                 .append("_id", new ObjectId("65b000000000000000000021"))
                 .append("benneCode", "BNE-02")
                 .append("capaciteMaxKg", 8000.0)
                 .append("capaciteTotaleKg", 8000.0)
                 .append("nbReceptions", 1L)
-                .append("poidsNetTotalKg", 6400.0);
+                .append("poidsNetTotalKg", 6400.0)
+                .append("tauxRemplissageMoyen", 0.80);
 
         AggregationResults<Document> rendementRes = new AggregationResults<>(List.of(rendementDoc), new Document());
         AggregationResults<Document> delaiRes = new AggregationResults<>(List.of(delaiDoc), new Document());
@@ -139,18 +142,49 @@ class PerformanceServiceTests {
                 null, null);
 
         assertFalse(response.donneesScopedParAgriculteur());
+        assertFalse(response.donneesScopedParPressoir());
         assertEquals(2L, response.totalCollectesTerminees());
         assertEquals(15000.0, response.totalQuantiteRecolteeKg());
         assertEquals(1500.0, response.rendementMoyenKgParHa());
         assertEquals(1.5, response.delaiMoyenCollecteHeures());
         assertEquals(50.0, response.tauxRespectDelaiGlobalPct());
-        assertEquals(83.0, response.tauxRemplissageMoyenPct());
+        assertEquals(85.0, response.tauxRemplissageMoyenPct());
 
         assertEquals(1, response.rendementsParVerger().size());
         assertEquals(60.0, response.rendementsParVerger().get(0).rendementKgParArbre());
         assertEquals(1, response.delaisParVerger().size());
         assertEquals(2, response.remplissageParBenne().size());
-        assertEquals(85.0, response.remplissageParBenne().get(0).tauxRemplissageMoyenPct());
+        assertEquals(87.5, response.remplissageParBenne().get(0).tauxRemplissageMoyenPct());
         assertEquals(80.0, response.remplissageParBenne().get(1).tauxRemplissageMoyenPct());
+    }
+
+    @Test
+    void getPerformancesLimiteLesCollectesEtReceptionsAuPressoirAffecte() {
+        ObjectId pressoirId = new ObjectId("65b000000000000000000030");
+        ObjectId tourneeId = new ObjectId("65b000000000000000000031");
+        User responsable = new User("Pressoir", "Responsable", "rp@oliveconnect.tn", "hash", Role.RESPONSABLE_PRESSOIR);
+        responsable.setId("65b000000000000000000032");
+        responsable.setPressoirId(pressoirId);
+        responsable.setActif(true);
+
+        when(mongoTemplate.find(any(Query.class), eq(Document.class), eq("tournees")))
+                .thenReturn(List.of(new Document("_id", tourneeId)));
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("collectes"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(), new Document()));
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("receptions_pressoir"), eq(Document.class)))
+                .thenAnswer(invocation -> {
+                    Aggregation aggregation = invocation.getArgument(0);
+                    String pipeline = aggregation.toDocument("receptions_pressoir", Aggregation.DEFAULT_CONTEXT).toJson();
+                    assertTrue(pipeline.contains(pressoirId.toHexString()));
+                    return new AggregationResults<>(List.of(), new Document());
+                });
+        when(vergerRepository.findAll()).thenReturn(List.of());
+
+        PerformanceDashboardResponse response = performanceService.getPerformances(
+                new CustomUserDetails(responsable, Role.RESPONSABLE_PRESSOIR.getDefaultDroits()), null, null);
+
+        assertFalse(response.donneesScopedParAgriculteur());
+        assertTrue(response.donneesScopedParPressoir());
+        verify(mongoTemplate).find(any(Query.class), eq(Document.class), eq("tournees"));
     }
 }

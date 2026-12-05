@@ -70,14 +70,21 @@
                     Prendre en charge
                   </button>
                 }
-                @if (a.statut !== 'TRAITEE') {
+                @if (a.statut === 'EN_TRAITEMENT') {
                   <button type="button" class="btn-urgent-sm" (click)="genererCollecteUrgente(a)">
                     Generer collecte urgente
                   </button>
                 }
+                @if (a.statut === 'EN_TRAITEMENT') {
+                  <button type="button" class="btn-primary-sm" (click)="marquerTraitee(a)">
+                    Marquer traitee
+                  </button>
+                }
+                @if (a.statut === 'TRAITEE') {
                 <button type="button" class="btn-primary-sm" (click)="cloturer(a)">
                   Cloturer
                 </button>
+                }
               </div>
             }
           </li>

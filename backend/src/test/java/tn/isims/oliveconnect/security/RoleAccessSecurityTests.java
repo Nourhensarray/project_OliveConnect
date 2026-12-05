@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import com.mongodb.client.MongoClient;
 import org.bson.types.ObjectId;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
@@ -18,6 +17,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tn.isims.oliveconnect.dto.PerformanceDashboardResponse;
@@ -47,6 +47,9 @@ import tn.isims.oliveconnect.service.PerformanceService;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -66,10 +69,7 @@ class RoleAccessSecurityTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @MockitoBean
-    private MongoClient mongoClient;
-
-    @MockitoBean
+    @MockitoSpyBean
     private MongoTemplate mongoTemplate;
 
     @MockitoBean
@@ -169,8 +169,7 @@ class RoleAccessSecurityTests {
                 .append("email", "farmer@oliveconnect.tn")
                 .append("role", "AGRICULTEUR")
                 .append("actif", true);
-        when(mongoTemplate.findOne(any(), eq(Document.class), eq("utilisateurs")))
-                .thenReturn(farmerDocument);
+        doReturn(farmerDocument).when(mongoTemplate).findOne(any(), eq(Document.class), eq("utilisateurs"));
         Verger sample = Verger.builder()
                 .id(new ObjectId())
                 .code("V-1")
@@ -205,19 +204,12 @@ class RoleAccessSecurityTests {
 
         mockMvc.perform(get("/api/dashboard")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("AGRICULTEUR"));
-
-        when(performanceService.getPerformances(any(), any(), any()))
-                .thenReturn(new PerformanceDashboardResponse(
-                        Instant.now(), Instant.now(), true,
-                        0L, 0.0, 0.0, 0.0, 0.0, 0L, 0.0,
-                        List.of(), List.of(), List.of()));
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/performances")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.donneesScopedParAgriculteur").value(true));
+                .andExpect(status().isForbidden());
+        verify(performanceService, never()).getPerformances(any(), any(), any());
     }
 
     @Test

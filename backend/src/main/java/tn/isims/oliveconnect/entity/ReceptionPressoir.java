@@ -16,7 +16,7 @@ public class ReceptionPressoir {
     private Instant dateReception;
     private double poidsNet;
     private double quantiteChargee;
-    private String qualite;
+    private QualiteOlive qualite;
     private Double acidite;
     private Double tauxRemplissage;
     private Double ecartDeclare;
@@ -66,11 +66,11 @@ public class ReceptionPressoir {
         this.quantiteChargee = quantiteChargee;
     }
 
-    public String getQualite() {
+    public QualiteOlive getQualite() {
         return qualite;
     }
 
-    public void setQualite(String qualite) {
+    public void setQualite(QualiteOlive qualite) {
         this.qualite = qualite;
     }
 

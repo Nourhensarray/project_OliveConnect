@@ -15,6 +15,7 @@ import tn.isims.oliveconnect.controller.CollecteController;
 import tn.isims.oliveconnect.controller.DemandeRecolteController;
 import tn.isims.oliveconnect.controller.NotificationController;
 import tn.isims.oliveconnect.controller.PressoirController;
+import tn.isims.oliveconnect.controller.ReceptionPressoirController;
 import tn.isims.oliveconnect.controller.RessourceController;
 import tn.isims.oliveconnect.controller.TourneeController;
 import tn.isims.oliveconnect.controller.VarieteController;
@@ -30,6 +31,7 @@ import java.util.Map;
         VarieteController.class,
         CollecteController.class,
         PressoirController.class,
+        ReceptionPressoirController.class,
         RessourceController.class,
         TourneeController.class,
         NotificationController.class,

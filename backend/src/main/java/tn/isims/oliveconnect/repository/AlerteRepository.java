@@ -14,4 +14,6 @@ public interface AlerteRepository extends MongoRepository<Alerte, ObjectId> {
     List<Alerte> findAllByOrderByUrgenteDescDateSignalementDesc();
 
     List<Alerte> findByStatutOrderByUrgenteDescDateSignalementDesc(StatutAlerte statut);
+
+    java.util.Optional<Alerte> findByClientRequestIdAndAgriculteurId(String clientRequestId, ObjectId agriculteurId);
 }
