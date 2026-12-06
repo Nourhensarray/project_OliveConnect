@@ -3,8 +3,11 @@ package tn.isims.oliveconnect.service;
 import java.util.List;
 import java.util.Locale;
 
+import com.mongodb.MongoException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -61,6 +64,17 @@ public class AuthService {
         } catch (BadCredentialsException ex) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
+        } catch (AuthenticationServiceException ex) {
+            if (isDatabaseError(ex)) {
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Base de données MongoDB indisponible ou erreur de connexion.",
+                        ex);
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Erreur interne lors de l'authentification.",
+                    ex);
         }
 
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
@@ -116,5 +130,16 @@ public class AuthService {
         String roleLibelle = roleConfigRepository.findById(saved.getRole().name())
                 .map(RoleConfig::getLibelle).orElseGet(saved.getRole()::getLibelle);
         return UserMapper.toResponse(saved, roleLibelle);
+    }
+
+    private static boolean isDatabaseError(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            if (current instanceof DataAccessException || current instanceof MongoException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 }

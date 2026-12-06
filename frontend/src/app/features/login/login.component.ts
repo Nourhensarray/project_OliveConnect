@@ -1,7 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -44,19 +46,9 @@ export class LoginComponent {
         this.loading.set(false);
         this.router.navigate([this.authService.getDefaultRoute()]);
       },
-      error: (err) => {
+      error: (err: HttpErrorResponse) => {
         this.loading.set(false);
-        const message =
-          err?.error?.detail ??
-          err?.error?.message ??
-          (err?.status === 0
-            ? 'Serveur indisponible. Vérifiez que le backend fonctionne sur le port 8081.'
-            : err?.status === 401
-              ? 'Adresse email ou mot de passe incorrect.'
-              : err?.status === 403
-                ? 'Ce compte est désactivé. Contactez un administrateur.'
-                : 'Connexion impossible. Réessayez ou vérifiez la disponibilité du serveur.');
-        this.errorMessage.set(message);
+        this.errorMessage.set(this.formatLoginError(err));
       },
     });
   }
@@ -64,5 +56,41 @@ export class LoginComponent {
   fillDemo(email: string, password: string): void {
     this.form.patchValue({ email, password });
     this.errorMessage.set(null);
+  }
+
+  private formatLoginError(err: HttpErrorResponse): string {
+    const serverMessage = err?.error?.detail ?? err?.error?.message;
+    if (serverMessage) {
+      return serverMessage;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return 'Connexion réseau absente. Vérifiez votre accès Internet.';
+    }
+
+    if (err?.status === 0) {
+      if (environment.production && environment.apiUrl) {
+        return `Connexion au backend impossible (${environment.apiUrl}). Cause probable : erreur CORS, service Render en veille/démarrage, ou erreur réseau.`;
+      }
+      return 'Serveur backend local inaccessible. Vérifiez qu’il est démarré sur le port 8081.';
+    }
+
+    if (err?.status === 401) {
+      return 'Adresse email ou mot de passe incorrect.';
+    }
+
+    if (err?.status === 403) {
+      return 'Accès refusé ou compte désactivé. Contactez un administrateur.';
+    }
+
+    if (err?.status === 503) {
+      return 'Service temporairement indisponible (base de données MongoDB ou serveur en cours de démarrage).';
+    }
+
+    if (err?.status >= 500) {
+      return `Erreur serveur (${err.status}) lors de l’authentification. Vérifiez les logs du backend.`;
+    }
+
+    return `Connexion impossible (code HTTP ${err?.status ?? 'inconnu'}).`;
   }
 }
