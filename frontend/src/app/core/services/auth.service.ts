@@ -1,7 +1,9 @@
+
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { catchError, Observable, of, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 import {
   AuthResponse,
@@ -18,38 +20,46 @@ const DROITS_KEY = 'oliveconnect_droits';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly apiUrl = environment.apiUrl;
 
   private readonly _token = signal<string | null>(this.readStorage(TOKEN_KEY));
   private readonly _user = signal<User | null>(this.readJson<User>(USER_KEY));
-  private readonly _droits = signal<string[]>(this.readJson<string[]>(DROITS_KEY) ?? []);
+  private readonly _droits = signal<string[]>(
+    this.readJson<string[]>(DROITS_KEY) ?? []
+  );
 
   readonly currentUser = this._user.asReadonly();
   readonly droits = this._droits.asReadonly();
   readonly isAuthenticated = computed(() => !!this._token() && !!this._user());
   readonly userRole = computed<RoleName | null>(() => this._user()?.role ?? null);
   readonly isAdmin = computed(() => this._user()?.role === 'ADMINISTRATEUR');
+
   readonly fullName = computed(() => {
     const u = this._user();
     return u ? `${u.prenom} ${u.nom}` : '';
   });
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/login', credentials).pipe(
-      tap((response) => {
-        if (response.token) {
-          this.saveSession(response.token, response.user, response.droits);
-        }
-      }),
-    );
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/api/auth/login`, credentials)
+      .pipe(
+        tap((response) => {
+          if (response.token) {
+            this.saveSession(response.token, response.user, response.droits);
+          }
+        })
+      );
   }
 
   refreshMe(): Observable<AuthResponse | null> {
     if (!this._token()) {
       return of(null);
     }
-    return this.http.get<AuthResponse>('/api/auth/me').pipe(
+
+    return this.http.get<AuthResponse>(`${this.apiUrl}/api/auth/me`).pipe(
       tap((response) => {
         const currentToken = this._token();
+
         if (currentToken) {
           this.saveSession(currentToken, response.user, response.droits);
         }
@@ -57,28 +67,42 @@ export class AuthService {
       catchError(() => {
         this.clearSession();
         return of(null);
-      }),
+      })
     );
   }
 
-  changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.post<void>('/api/auth/change-password', {
-      currentPassword,
-      newPassword,
-    });
+  changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.apiUrl}/api/auth/change-password`,
+      {
+        currentPassword,
+        newPassword,
+      }
+    );
   }
 
-  updateProfile(payload: Pick<User, 'nom' | 'prenom' | 'email' | 'telephone'>): Observable<User> {
-    return this.http.post<User>('/api/auth/profile', payload).pipe(
-      tap((user) => {
-        const token = this._token();
-        if (token) this.saveSession(token, user, this._droits());
-      }),
-    );
+  updateProfile(
+    payload: Pick<User, 'nom' | 'prenom' | 'email' | 'telephone'>
+  ): Observable<User> {
+    return this.http
+      .post<User>(`${this.apiUrl}/api/auth/profile`, payload)
+      .pipe(
+        tap((user) => {
+          const token = this._token();
+
+          if (token) {
+            this.saveSession(token, user, this._droits());
+          }
+        })
+      );
   }
 
   logout(redirect = true): void {
     this.clearSession();
+
     if (redirect) {
       this.router.navigate(['/login']);
     }
@@ -104,6 +128,7 @@ export class AuthService {
 
   getDefaultRoute(): string {
     const role = this.userRole();
+
     if (
       role === 'ADMINISTRATEUR' ||
       role === 'RESPONSABLE_COLLECTE' ||
@@ -111,15 +136,19 @@ export class AuthService {
     ) {
       return '/dashboard';
     }
+
     if (role === 'AGRICULTEUR') {
       return '/vergers';
     }
+
     if (role === 'CHEF_EQUIPE') {
       return '/chef/tournees';
     }
+
     if (role === 'RESPONSABLE_LOGISTIQUE') {
       return '/logistique/ressources';
     }
+
     return '/profile';
   }
 
@@ -127,6 +156,7 @@ export class AuthService {
     this._token.set(token);
     this._user.set(user);
     this._droits.set(droits ?? []);
+
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     localStorage.setItem(DROITS_KEY, JSON.stringify(droits ?? []));
@@ -136,6 +166,7 @@ export class AuthService {
     this._token.set(null);
     this._user.set(null);
     this._droits.set([]);
+
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(DROITS_KEY);
@@ -151,9 +182,11 @@ export class AuthService {
 
   private readJson<T>(key: string): T | null {
     const raw = this.readStorage(key);
+
     if (!raw) {
       return null;
     }
+
     try {
       return JSON.parse(raw) as T;
     } catch {
