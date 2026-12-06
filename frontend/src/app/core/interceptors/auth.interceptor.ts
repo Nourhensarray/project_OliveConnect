@@ -11,9 +11,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const token = authService.getToken();
   const isLoginRequest = req.url.includes('/api/auth/login');
+  const isPublicRequest =
+    isLoginRequest ||
+    (req.method === 'POST' && req.url.includes('/api/inscriptions')) ||
+    (req.method === 'GET' && req.url.includes('/api/vergers/carte/publique'));
 
   const clonedReq =
-    token && !isLoginRequest
+    token && !isPublicRequest
       ? req.clone({
           setHeaders: {
             Authorization: `Bearer ${token}`,
@@ -23,9 +27,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isLoginRequest) {
+      if (error.status === 401 && !isPublicRequest) {
         authService.logout(true);
-      } else if (error.status === 403 && !isLoginRequest && router.url !== '/login') {
+      } else if (error.status === 403 && !isPublicRequest && router.url !== '/login') {
         authService.refreshMe().subscribe();
       }
       return throwError(() => error);

@@ -20,7 +20,7 @@ const DROITS_KEY = 'oliveconnect_droits';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly apiUrl = environment.apiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
 
   private readonly _token = signal<string | null>(this.readStorage(TOKEN_KEY));
   private readonly _user = signal<User | null>(this.readJson<User>(USER_KEY));

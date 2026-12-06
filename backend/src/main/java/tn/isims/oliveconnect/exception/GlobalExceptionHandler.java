@@ -3,11 +3,14 @@ package tn.isims.oliveconnect.exception;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.mongodb.MongoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -44,6 +47,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(ex.getStatusCode())
                 .body(error);
+    }
+
+    @ExceptionHandler({ DataAccessException.class, MongoException.class })
+    public ResponseEntity<Map<String, String>> handleDatabaseError(Exception ex) {
+        log.error("Erreur de connexion ou d'accès MongoDB : {}", ex.getMessage(), ex);
+        Map<String, String> error = new HashMap<>();
+        error.put("message", "Base de données MongoDB indisponible ou erreur de connexion.");
+        error.put("error", "DATABASE_UNAVAILABLE");
+        error.put("status", "503");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    @ExceptionHandler(AuthenticationServiceException.class)
+    public ResponseEntity<Map<String, String>> handleAuthenticationServiceError(AuthenticationServiceException ex) {
+        Throwable cause = ex;
+        while (cause != null) {
+            if (cause instanceof DataAccessException || cause instanceof MongoException) {
+                return handleDatabaseError(ex);
+            }
+            cause = cause.getCause();
+        }
+        return handleGlobalException(ex);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

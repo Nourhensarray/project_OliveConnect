@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,7 +52,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -236,5 +239,52 @@ class RoleAccessSecurityTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMINISTRATEUR"));
+    }
+
+    @Test
+    void corsPreflightAndLoginFromRenderOriginWorkAndDatabaseErrorReturns503() throws Exception {
+        String renderOrigin = "https://oliveconnect-frontend-qr7g.onrender.com";
+
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", renderOrigin)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Content-Type,Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin));
+
+        mockMvc.perform(options("/api/vergers")
+                        .header("Origin", renderOrigin)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin));
+
+        User admin = new User("Ben Salah", "Amira", "admin@oliveconnect.tn",
+                passwordEncoder.encode("Admin123!"), Role.ADMINISTRATEUR);
+        admin.setId("a-1");
+        admin.setActif(true);
+
+        when(userRepository.findByEmail("admin@oliveconnect.tn")).thenReturn(Optional.of(admin));
+        when(roleConfigRepository.findById("ADMINISTRATEUR"))
+                .thenReturn(Optional.of(new RoleConfig("ADMINISTRATEUR", "Administrateur", Role.ADMINISTRATEUR.getDefaultDroits())));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", renderOrigin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@oliveconnect.tn\",\"password\":\"Admin123!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin))
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        when(userRepository.findByEmail("dbdown@oliveconnect.tn"))
+                .thenThrow(new DataAccessResourceFailureException("MongoDB Atlas unreachable"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", renderOrigin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"dbdown@oliveconnect.tn\",\"password\":\"Admin123!\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin))
+                .andExpect(jsonPath("$.status").value("503"));
     }
 }
