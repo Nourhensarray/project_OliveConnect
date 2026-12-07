@@ -27,7 +27,6 @@ import tn.isims.oliveconnect.exception.ResourceNotFoundException;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -45,21 +44,28 @@ public class ReceptionPressoirService {
         List<BenneAttendueResponse> result = new ArrayList<>();
 
         Query tourneesQuery = Query.query(Criteria.where("pressoir._id").is(pressoirId)
-                .and("statut").in(StatutTournee.DEMARREE, StatutTournee.TERMINEE));
-        mongo.find(tourneesQuery, Tournee.class).stream()
-                .sorted(Comparator.comparing(Tournee::getHeureDebut, Comparator.nullsLast(Comparator.reverseOrder())))
-                .forEach(t -> {
-                    if (t.getAffectations() == null) return;
-                    for (Affectation affectation : t.getAffectations()) {
-                        RefRessource ref = affectation == null ? null : affectation.getRessource();
-                        if (ref == null || ref.getType() != TypeRessource.BENNE || ref.getId() == null) continue;
-                        RessourceBenne benne = chargerBenne(ref.getId());
-                        if (benne == null || receptionExiste(t.getId(), benne.id())) continue;
-                        result.add(new BenneAttendueResponse(
-                                t.getId().toHexString(), t.getCode(), benne.id().toHexString(),
-                                benne.code(), benne.capaciteMax()));
-                    }
-                });
+                .and("statut").in(StatutTournee.DEMARREE, StatutTournee.TERMINEE))
+                .with(Sort.by(Sort.Direction.DESC, "heureDebut"));
+        List<Document> tournees = mongo.find(tourneesQuery, Document.class, "tournees");
+        for (Document tournee : tournees) {
+            ObjectId tourneeId = objectId(tournee.get("_id"));
+            if (tourneeId == null) continue;
+            Object rawAffectations = tournee.get("affectations");
+            if (!(rawAffectations instanceof List<?> affectations)) continue;
+            for (Object rawAffectation : affectations) {
+                if (!(rawAffectation instanceof Document affectation)) continue;
+                Object rawRessource = affectation.get("ressource");
+                if (!(rawRessource instanceof Document ressource)
+                        || !TypeRessource.BENNE.name().equals(ressource.getString("type"))) continue;
+                ObjectId benneId = objectId(ressource.get("_id"));
+                if (benneId == null) continue;
+                RessourceBenne benne = chargerBenne(benneId);
+                if (benne == null || receptionExiste(tourneeId, benne.id())) continue;
+                result.add(new BenneAttendueResponse(
+                        tourneeId.toHexString(), tournee.getString("code"), benne.id().toHexString(),
+                        benne.code(), benne.capaciteMax()));
+            }
+        }
         return result;
     }
 
@@ -140,6 +146,12 @@ public class ReceptionPressoirService {
         if (capacity == null) return null;
         String code = doc.getString("code");
         return new RessourceBenne(id, code == null ? "Benne" : code, capacity.doubleValue());
+    }
+
+    private ObjectId objectId(Object value) {
+        if (value instanceof ObjectId id) return id;
+        if (value instanceof String id && ObjectId.isValid(id)) return new ObjectId(id);
+        return null;
     }
 
     private ObjectId pressoirAssigne() {
