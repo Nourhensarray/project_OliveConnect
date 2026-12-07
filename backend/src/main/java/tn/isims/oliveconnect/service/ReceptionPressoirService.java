@@ -1,6 +1,7 @@
 package tn.isims.oliveconnect.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.data.domain.Sort;
@@ -31,6 +32,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ReceptionPressoirService {
 
     private static final double SEUIL_ECART_IMPORTANT = 0.10;
@@ -47,11 +49,16 @@ public class ReceptionPressoirService {
                 .and("statut").in(StatutTournee.DEMARREE, StatutTournee.TERMINEE))
                 .with(Sort.by(Sort.Direction.DESC, "heureDebut"));
         List<Document> tournees = mongo.find(tourneesQuery, Document.class, "tournees");
+        int nombreAffectations = 0;
+        int nombreBennesAffectees = 0;
+        int nombreRessourcesChargees = 0;
+        int nombreReceptionsExistantes = 0;
         for (Document tournee : tournees) {
             ObjectId tourneeId = objectId(tournee.get("_id"));
             if (tourneeId == null) continue;
             Object rawAffectations = tournee.get("affectations");
             if (!(rawAffectations instanceof List<?> affectations)) continue;
+            nombreAffectations += affectations.size();
             for (Object rawAffectation : affectations) {
                 if (!(rawAffectation instanceof Document affectation)) continue;
                 Object rawRessource = affectation.get("ressource");
@@ -59,13 +66,22 @@ public class ReceptionPressoirService {
                         || !TypeRessource.BENNE.name().equals(ressource.getString("type"))) continue;
                 ObjectId benneId = objectId(ressource.get("_id"));
                 if (benneId == null) continue;
+                nombreBennesAffectees++;
                 RessourceBenne benne = chargerBenne(benneId);
-                if (benne == null || receptionExiste(tourneeId, benne.id())) continue;
+                if (benne == null) continue;
+                nombreRessourcesChargees++;
+                if (receptionExiste(tourneeId, benne.id())) {
+                    nombreReceptionsExistantes++;
+                    continue;
+                }
                 result.add(new BenneAttendueResponse(
                         tourneeId.toHexString(), tournee.getString("code"), benne.id().toHexString(),
                         benne.code(), benne.capaciteMax()));
             }
         }
+        log.info("Bennes attendues: base={}, pressoirId={}, tournees={}, affectations={}, bennesAffectees={}, ressourcesChargees={}, receptionsExistantes={}, resultats={}",
+                mongo.getDb().getName(), pressoirId, tournees.size(), nombreAffectations,
+                nombreBennesAffectees, nombreRessourcesChargees, nombreReceptionsExistantes, result.size());
         return result;
     }
 
