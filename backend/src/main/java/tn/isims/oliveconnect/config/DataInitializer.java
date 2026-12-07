@@ -832,10 +832,10 @@ public class DataInitializer implements CommandLineRunner {
         Verger v3 = vergers.size() > 2 ? vergers.get(2) : v1;
 
         indicateurRepository.saveAll(List.of(
-                buildIndicateur("RENDEMENT_VERGER", 16350.0, 2, debut, now, v1.getId().toHexString(), t1Id),
-                buildIndicateur("RENDEMENT_VERGER", 10150.0, 2, debut, now, v2.getId().toHexString(), t2Id),
-                buildIndicateur("RENDEMENT_VERGER", 7100.0, 1, debut, now, v3.getId().toHexString(), t1Id),
-                buildIndicateur("DELAI_COLLECTE", 4.5, 2, debut, now, v1.getId().toHexString(), t1Id)
+                buildIndicateur("RENDEMENT_VERGER", 16350.0, 2, debut, now, v1.getId().toHexString(), null),
+                buildIndicateur("RENDEMENT_VERGER", 10150.0, 2, debut, now, v2.getId().toHexString(), null),
+                buildIndicateur("RENDEMENT_VERGER", 7100.0, 1, debut, now, v3.getId().toHexString(), null),
+                buildIndicateur("DELAI_COLLECTE", 4.5, 2, debut, now, null, t1Id)
         ));
     }
 
