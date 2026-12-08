@@ -133,6 +133,33 @@ class RoleAccessSecurityTests {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/vergers"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/tournees"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void invalidCredentialsAndInvalidOrExpiredJwtAreRejectedWith401() throws Exception {
+        when(userRepository.findByEmail("absent@oliveconnect.tn")).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"absent@oliveconnect.tn\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer invalid.jwt.token"))
+                .andExpect(status().isUnauthorized());
+
+        User expiredUser = new User("Test", "Expired", "expired@oliveconnect.tn", "unused", Role.AGRICULTEUR);
+        expiredUser.setId("expired-1");
+        String expiredToken = new JwtService(
+                "oliveconnect-test-only-jwt-secret-key-minimum-32-chars", -1L).generateToken(expiredUser);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + expiredToken))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -243,14 +270,15 @@ class RoleAccessSecurityTests {
 
     @Test
     void corsPreflightAndLoginFromRenderOriginWorkAndDatabaseErrorReturns503() throws Exception {
-        String renderOrigin = "https://oliveconnect-frontend-qr7g.onrender.com";
+        String renderOrigin = "https://oliveconnect-nginx.onrender.com";
 
         mockMvc.perform(options("/api/auth/login")
                         .header("Origin", renderOrigin)
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "Content-Type,Authorization"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin));
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
 
         mockMvc.perform(options("/api/vergers")
                         .header("Origin", renderOrigin)
@@ -275,6 +303,19 @@ class RoleAccessSecurityTests {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin))
                 .andExpect(jsonPath("$.token").isNotEmpty());
+
+        String token = jwtService.generateToken(admin);
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Origin", renderOrigin)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", renderOrigin))
+                .andExpect(jsonPath("$.user.role").value("ADMINISTRATEUR"));
+
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", "https://attacker.invalid")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
 
         when(userRepository.findByEmail("dbdown@oliveconnect.tn"))
                 .thenThrow(new DataAccessResourceFailureException("MongoDB Atlas unreachable"));
