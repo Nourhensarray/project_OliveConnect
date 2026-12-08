@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.data.mongodb.core.query.Query;
@@ -104,6 +105,9 @@ public class DataInitializer implements CommandLineRunner {
     private final MongoTemplate mongoTemplate;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${app.demo-data.enabled:false}")
+    private boolean demoDataEnabled;
+
     public DataInitializer(
             DroitRepository droitRepository,
             RoleConfigRepository roleConfigRepository,
@@ -146,7 +150,12 @@ public class DataInitializer implements CommandLineRunner {
         try {
             seedDroits();
             seedRoles();
-            seedDefaultUsersAndData();
+            if (demoDataEnabled) {
+                seedDefaultUsersAndData();
+                log.warn("Les comptes et donnees de demonstration sont actives.");
+            } else {
+                log.info("Initialisation des comptes et donnees de demonstration desactivee.");
+            }
         } catch (DataAccessException ex) {
             log.warn("Initialisation MongoDB ignorée (base inaccessible) : {}", ex.getMessage());
         }

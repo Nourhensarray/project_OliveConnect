@@ -1,5 +1,6 @@
 
 export const environment = {
   production: true,
-  apiUrl: 'https://project-oliveconnect-backend.onrender.com'
+  // Le frontend et /api sont servis sur la même origine par Nginx en production.
+  apiUrl: ''
 };

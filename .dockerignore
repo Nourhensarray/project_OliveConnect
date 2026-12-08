@@ -1,0 +1,12 @@
+.git
+**/.git
+**/node_modules
+**/dist
+**/target
+**/.angular
+**/.env
+**/.env.*
+**/data/imports
+**/data/backups
+**/*.log
+**/*.docx

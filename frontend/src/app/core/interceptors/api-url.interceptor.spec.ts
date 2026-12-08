@@ -55,4 +55,16 @@ describe('apiUrlInterceptor & authInterceptor', () => {
     expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-prod-token');
     req.flush({});
   });
+
+  it('garde /api sur la même origine Nginx et transmet le jeton Bearer', () => {
+    environment.apiUrl = '';
+    localStorage.setItem('oliveconnect_token', 'jwt-nginx-token');
+
+    http.get('/api/auth/me').subscribe();
+
+    const req = httpMock.expectOne('/api/auth/me');
+    expect(req.request.url).toBe('/api/auth/me');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-nginx-token');
+    req.flush({});
+  });
 });

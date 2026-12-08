@@ -35,10 +35,16 @@ Plateforme de gestion de la chaîne oléicole (vergers, collectes, tournées, lo
 ## Lancement
 
 ### 1. Base MongoDB
-Démarrer MongoDB sur `localhost:27017` (base `oliveconnect`).
-Le backend initialise automatiquement les droits, les 6 rôles et deux comptes de démonstration si la collection `utilisateurs` est vide :
+Démarrer MongoDB sur `localhost:27017` (base `oliveconnect`). Le backend initialise les droits et les 6 rôles. Les comptes et données de démonstration sont désactivés par défaut ; pour les activer uniquement dans une base locale de développement, définir `OLIVECONNECT_DEMO_DATA_ENABLED=true` avant de démarrer le backend :
+
+```powershell
+$env:OLIVECONNECT_DEMO_DATA_ENABLED = "true"
+```
+
 - **Administrateur** : `admin@oliveconnect.tn` / `Admin123!`
 - **Agriculteur** : `agriculteur@oliveconnect.tn` / `Olive123!`
+
+Ne jamais activer cette option en production. Les mots de passe de démonstration sont publics et réservés au développement local.
 
 ### 2. Backend (`backend/`)
 ```bash
@@ -54,3 +60,11 @@ npm install
 npm start
 ```
 Application disponible sur `http://localhost:4200` (proxy `/api` configuré vers `http://localhost:8081`).
+
+## Déploiement Render avec Nginx
+
+L'architecture de production prévue est : navigateur → Nginx (frontend Angular et proxy `/api`) → backend Spring Boot privé → MongoDB Atlas. Le service backend et le service Nginx doivent être dans la même région Render afin que Nginx puisse utiliser l'adresse interne du backend.
+
+Le backend requiert `MONGODB_URI`, `JWT_SECRET` (au moins 32 octets), `APP_CORS_ALLOWED_ORIGINS` (URL publique exacte du service Nginx) et `OLIVECONNECT_DEMO_DATA_ENABLED=false`. Conserver le backend comme service privé. Pour le service Nginx public, utiliser le Dockerfile `ngnix/Dockerfile` et définir `BACKEND_PRIVATE_URL` avec l'adresse interne HTTP du backend et son port d'écoute Render, généralement `http://<hote-interne>:10000`. Nginx sert également le build Angular ; les appels API du frontend utilisent des chemins relatifs `/api`.
+
+Déployer d'abord le backend privé, puis Nginx. Vérifier ensuite l'accueil, la connexion, les appels API et les refus 401/403 avant de retirer l'ancien frontend ou backend public.
